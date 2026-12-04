@@ -194,12 +194,11 @@ export function stageScreenshot(game, shot, seed) {
       mode.tracks.push([x, y, Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x)]);
     }
     const a = Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x);
-    // Parked at the edge of survey range, beside the site rather than on top of it, so the Echo Core shows.
-    const side = a + 0.7;
-    mode.rover.x = site.x - Math.cos(side) * 44;
-    mode.rover.y = site.y - Math.sin(side) * 44;
-    // Broadside to the core, so the cradle sits off the rover's flank rather than under its nose.
-    mode.rover.angle = side - Math.PI / 2 + 0.2;
+    // Parked at the edge of survey range below-left of the site, nose on the core, so the core,
+    // its label above it and the headlight on it all show, and the light stays off the title.
+    mode.rover.x = site.x - 50;
+    mode.rover.y = site.y + 34;
+    mode.rover.angle = Math.atan2(-34, 50);
     mode.camera.x = mode.rover.x - Math.cos(a) * 120;
     mode.camera.y = mode.rover.y - Math.sin(a) * 60;
     mode.toast = null;
