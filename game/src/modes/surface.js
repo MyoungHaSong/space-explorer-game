@@ -164,7 +164,9 @@ function terrainAt(terrain, x, y) {
 function findSafeSpot(terrain, rng, x0, y0, minR, maxR) {
   for (let tries = 0; tries < 400; tries++) {
     const a = rng.range(0, Math.PI * 2), r = rng.range(minR, maxR);
-    const x = clamp(x0 + Math.cos(a) * r, 120, WORLD_W - 120), y = clamp(y0 + Math.sin(a) * r, 120, WORLD_H - 120);
+    const x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
+    // A spot past the mapped ground is drawn again, not pinned to the edge of the map.
+    if (x < 120 || y < 120 || x > WORLD_W - 120 || y > WORLD_H - 120) continue;
     let ok = true;
     for (let k = 0; k < 8 && ok; k++) {
       const ka = (k / 8) * Math.PI * 2;
@@ -580,7 +582,8 @@ export function createSurfaceMode(game, opts) {
         const a = Math.atan2(sy - h / 2, sx - w / 2);
         // Edge arrows stay between the top panels and the prompt list, and above the site list on the right.
         const ex = clamp(w / 2 + Math.cos(a) * w, 30 * s, w - 30 * s);
-        const ey = clamp(h / 2 + Math.sin(a) * h, 230 * s, ex > w - 320 * s ? listTop - 26 * s : h - 150 * s);
+        // On the left the status panel and the NEXT plate reach down to 280 px.
+        const ey = clamp(h / 2 + Math.sin(a) * h, (ex < 330 * s ? 300 : 230) * s, ex > w - 320 * s ? listTop - 26 * s : h - 150 * s);
         arrows.push({ site, a, ex, ey, d, c });
       }
     }

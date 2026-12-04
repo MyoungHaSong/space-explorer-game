@@ -247,8 +247,9 @@ export function stageScreenshot(game, shot, seed) {
     mode.rover.x = site.x + park[0];
     mode.rover.y = site.y + park[1];
     mode.rover.angle = Math.atan2(-park[1], -park[0]);
-    mode.camera.x = mode.rover.x - Math.cos(a) * 120;
-    mode.camera.y = mode.rover.y - Math.sin(a) * 60;
+    // Rover and core a little above the middle of the frame, the tracks back to the lander behind.
+    mode.camera.x = mode.rover.x + 40 - Math.cos(a) * 60;
+    mode.camera.y = mode.rover.y + 40 - Math.sin(a) * 30;
     mode.toast = null;
     input.simulate('e', true);
     return;
