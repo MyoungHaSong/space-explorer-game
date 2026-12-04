@@ -15,6 +15,8 @@ const WORLD_H = 1600;
 const RES = 2;
 const FOG_RES = 8;
 const DAY_SECONDS = 40;
+/** Ground camera magnification: the rover and the sites read at a glance, the fog keeps the rest a mystery. */
+const ZOOM = 1.4;
 
 const SITE_STYLE = {
   minerals: { label: 'Ore vein', color: [255, 211, 138] },
@@ -317,8 +319,9 @@ export function createSurfaceMode(game, opts) {
     mode.camera.x += (rover.x - mode.camera.x) * Math.min(1, dt * 4);
     mode.camera.y += (rover.y - mode.camera.y) * Math.min(1, dt * 4);
     // Never show past the edge of the mapped ground.
-    mode.camera.x = clamp(mode.camera.x, Math.min(game.w / 2, WORLD_W / 2), Math.max(WORLD_W - game.w / 2, WORLD_W / 2));
-    mode.camera.y = clamp(mode.camera.y, Math.min(game.h / 2, WORLD_H / 2), Math.max(WORLD_H - game.h / 2, WORLD_H / 2));
+    const halfW = game.w / (2 * ZOOM), halfH = game.h / (2 * ZOOM);
+    mode.camera.x = clamp(mode.camera.x, Math.min(halfW, WORLD_W / 2), Math.max(WORLD_W - halfW, WORLD_W / 2));
+    mode.camera.y = clamp(mode.camera.y, Math.min(halfH, WORLD_H / 2), Math.max(WORLD_H - halfH, WORLD_H / 2));
     mode.near = near;
     mode.atLander = atLander;
     updateParticles(mode.particles, dt);
@@ -327,8 +330,10 @@ export function createSurfaceMode(game, opts) {
     if (checkEndings(survey)) game.setMode('ending');
   };
 
-  mode.toScreen = (x, y) => [x - mode.camera.x + game.w / 2, y - mode.camera.y + game.h / 2];
-  mode.toWorld = (sx, sy) => [sx - game.w / 2 + mode.camera.x, sy - game.h / 2 + mode.camera.y];
+  mode.toScreen = (x, y) => [(x - mode.camera.x) * ZOOM + game.w / 2, (y - mode.camera.y) * ZOOM + game.h / 2];
+  mode.toWorld = (sx, sy) => [(sx - game.w / 2) / ZOOM + mode.camera.x, (sy - game.h / 2) / ZOOM + mode.camera.y];
+  // Inside the world layer the canvas transform already maps ground metres to pixels.
+  const atGround = (x, y) => [x, y];
 
   mode.draw = (ctx) => {
     const { w, h, s } = game;
@@ -337,7 +342,10 @@ export function createSurfaceMode(game, opts) {
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     if (game.shake > 0.2) ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
-    const [ox, oy] = mode.toScreen(0, 0);
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(ZOOM, ZOOM);
+    ctx.translate(-mode.camera.x, -mode.camera.y);
+    const ox = 0, oy = 0;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(terrain.canvas, ox, oy, WORLD_W, WORLD_H);
 
@@ -355,23 +363,23 @@ export function createSurfaceMode(game, opts) {
     for (const side of [-6, 6]) {
       ctx.beginPath();
       mode.tracks.forEach(([x, y, a], i) => {
-        const [sx, sy] = mode.toScreen(x - Math.sin(a) * side, y + Math.cos(a) * side);
+        const [sx, sy] = atGround(x - Math.sin(a) * side, y + Math.cos(a) * side);
         if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
       });
       ctx.stroke();
     }
 
     for (const site of sites) {
-      const [sx, sy] = mode.toScreen(site.x, site.y);
+      const [sx, sy] = atGround(site.x, site.y);
       const taken = planet.sitesTaken.includes(site.id);
       drawSite(ctx, site, sx, sy, t, taken);
     }
-    const [lsx, lsy] = mode.toScreen(lander.x, lander.y);
+    const [lsx, lsy] = atGround(lander.x, lander.y);
     drawLander(ctx, lsx, lsy, 1.6, t);
 
-    const [rsx, rsy] = mode.toScreen(mode.rover.x, mode.rover.y);
+    const [rsx, rsy] = atGround(mode.rover.x, mode.rover.y);
     drawRover(ctx, rsx, rsy, mode.rover.angle, 2.6, t, Math.abs(mode.rover.speed) > 10);
-    drawParticles(ctx, mode.particles, mode.toScreen, 1);
+    drawParticles(ctx, mode.particles, atGround, 1);
 
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(fog, ox, oy, WORLD_W, WORLD_H);
@@ -379,7 +387,7 @@ export function createSurfaceMode(game, opts) {
     if (planet.scanned) {
       for (const site of sites) {
         if (planet.sitesTaken.includes(site.id)) continue;
-        const [sx, sy] = mode.toScreen(site.x, site.y);
+        const [sx, sy] = atGround(site.x, site.y);
         const c = SITE_STYLE[site.kind].color;
         const pr = 10 + ((t * 30) % 30);
         ctx.strokeStyle = rgba(c, 1 - ((t * 30) % 30) / 30);
@@ -414,7 +422,7 @@ export function createSurfaceMode(game, opts) {
       ctx.strokeStyle = UI.teal;
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(sx, sy, 34, -Math.PI / 2, -Math.PI / 2 + mode.surveying.progress * Math.PI * 2);
+      ctx.arc(sx, sy, 34 * ZOOM, -Math.PI / 2, -Math.PI / 2 + mode.surveying.progress * Math.PI * 2);
       ctx.stroke();
     }
     drawToast(ctx, mode.toast, w, h, s);
@@ -497,9 +505,9 @@ export function createSurfaceMode(game, opts) {
       if (on) {
         setFont(ctx, 13 * s, 700);
         ctx.textAlign = 'center';
-        shadowText(ctx, SITE_STYLE[site.kind].label, sx, sy - 34, rgba(c, 1));
+        shadowText(ctx, SITE_STYLE[site.kind].label, sx, sy - 34 * ZOOM - 4, rgba(c, 1));
         setFont(ctx, 11 * s, 600);
-        shadowText(ctx, `${d} m`, sx, sy - 20, UI.textDim);
+        shadowText(ctx, `${d} m`, sx, sy - 20 * ZOOM - 4, UI.textDim);
       } else {
         const a = Math.atan2(sy - h / 2, sx - w / 2);
         // Edge arrows stay between the top panels and the prompt list.
