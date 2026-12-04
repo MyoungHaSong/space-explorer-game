@@ -147,7 +147,12 @@ function surfaceColor(planet, x, y, z) {
     }
     default: {
       const crater = fbm3(s + 2, x * 8, y * 8, z * 8, 2);
-      const ground = ramp(pal, n * 0.8 + (crater > 0.66 ? -0.25 : 0) + (crater > 0.6 && crater < 0.66 ? 0.15 : 0));
+      let ground = ramp(pal, n * 0.8 + (crater > 0.66 ? -0.25 : 0) + (crater > 0.6 && crater < 0.66 ? 0.15 : 0));
+      if (planet.kind === 'rocky') {
+        // Old lava seas (dark, cool grey) against rust-tan highlands, so a barren world is not one flat grey.
+        const sea = fbm3(s + 50, x * 1.3, y * 1.3, z * 1.3, 3) - 0.5;
+        ground = mixColor(ground, sea < 0 ? [58, 62, 74] : [168, 132, 102], Math.min(0.55, Math.abs(sea) * 2.4));
+      }
       return dryWorldVariant(planet, x, y, z, n, planet.kind === 'rocky' ? craterShade(planet, x, y, z, ground) : ground);
     }
   }
