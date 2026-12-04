@@ -2,7 +2,7 @@
 // rules (jumps, scans, site surveys) to a mid-run state, then opens the requested scene and
 // holds the keys a player would hold there. Used for the entry's screenshots.
 
-import { createSurvey, currentStar, completeScan, performJump, jumpBlocker, collectSite, stats, buyUpgrade } from './world/survey.js';
+import { createSurvey, currentStar, completeScan, performJump, jumpBlocker, collectSite, stats, buyUpgrade, declareVictory } from './world/survey.js';
 import { FEATURES, PLANET_KINDS } from './world/planets.js';
 
 /** Flies an eastward survey for a number of jumps, scanning every world on the way. */
@@ -16,6 +16,32 @@ function playForward(survey, jumps) {
     performJump(survey, options[Math.min(1, options.length - 1)]);
     survey.fuel = Math.min(stats(survey).fuelMax, survey.fuel + 30);
   }
+}
+
+/** Flies the fewest jumps to a target star (each hop inside drive range, past no Tide-lost star), scanning on arrival. */
+function flyToward(survey, target) {
+  const stars = survey.sector.stars;
+  const range = stats(survey).jumpRange;
+  const prev = new Map([[survey.starId, null]]);
+  const queue = [survey.starId];
+  while (queue.length && !prev.has(target.id)) {
+    const at = stars[queue.shift()];
+    for (const s of stars) {
+      if (prev.has(s.id) || s.lost || (s.special && s !== target)) continue;
+      if (Math.hypot(s.x - at.x, s.y - at.y) > range) continue;
+      prev.set(s.id, at.id);
+      queue.push(s.id);
+    }
+  }
+  if (!prev.has(target.id)) return false;
+  const path = [];
+  for (let id = target.id; id !== survey.starId; id = prev.get(id)) path.unshift(stars[id]);
+  for (const star of path) {
+    survey.fuel = stats(survey).fuelMax;
+    performJump(survey, star);
+    for (const p of star.planets) completeScan(survey, p);
+  }
+  return true;
 }
 
 /** Recovers the first Echo Core with the same site rules the rover uses. */
@@ -221,11 +247,15 @@ export function stageScreenshot(game, shot, seed) {
   }
 
   if (shot === 'ending') {
-    for (let i = 1; i < 4; i++) recoverCore(survey, i);
-    survey.starId = survey.sector.gateId;
-    survey.route.push(survey.sector.gateId);
-    survey.stats.jumps++;
-    survey.ending = { kind: 'victory', title: 'THE CHOIR SINGS AGAIN', text: 'Four Echo Cores sounded the Gate. The Reach is charted.' };
+    // The rest of the run flown for real: hop to each open core's star, recover it, then on to the Gate.
+    const { sector } = survey;
+    for (const core of sector.cores) {
+      if (core.found && survey.route.includes(core.starId)) continue;
+      flyToward(survey, sector.stars[core.starId]);
+      recoverCore(survey, sector.cores.indexOf(core));
+    }
+    flyToward(survey, sector.stars[sector.gateId]);
+    if (!survey.ending) declareVictory(survey);
     game.setMode('ending');
     return;
   }

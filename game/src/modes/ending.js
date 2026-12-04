@@ -6,7 +6,7 @@ import { drawGate, drawStar } from '../render/planet-painter.js';
 import { drawMoth } from '../render/craft-art.js';
 import { drawCoreSlots } from '../render/hud.js';
 import { drawRouteMap } from '../render/route-map.js';
-import { UI, setFont, shadowText, panel, button } from '../render/draw-kit.js';
+import { UI, setFont, shadowText, panel, button, wrapText } from '../render/draw-kit.js';
 import { SECTOR_W, SECTOR_H } from '../world/sector.js';
 import { surveyScore } from '../world/survey.js';
 
@@ -57,9 +57,9 @@ export function createEndingMode(game) {
     const px = w * 0.5, pw = w * 0.46, py = 60 * s;
     setFont(ctx, 40 * s, 900);
     ctx.textAlign = 'left';
-    shadowText(ctx, ending.title, px, py + 30 * s, win ? '#7fffe0' : UI.tide, 16);
+    shadowText(ctx, ending.title, px, py + 22 * s, win ? '#7fffe0' : UI.tide, 16);
     setFont(ctx, 16 * s, 600);
-    shadowText(ctx, ending.text, px, py + 60 * s, UI.text);
+    wrapText(ctx, ending.text, pw).slice(0, 2).forEach((line, i) => shadowText(ctx, line, px, py + (50 + i * 20) * s, UI.text));
 
     const st = survey.stats;
     panel(ctx, px, py + 84 * s, pw, 178 * s, { title: 'SURVEY RECORD', titleSize: 13 * s });
