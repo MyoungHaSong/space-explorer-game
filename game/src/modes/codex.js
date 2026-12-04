@@ -99,15 +99,21 @@ export function createCodexMode(game, opts) {
       y += 10 * s;
     }
     // The verses still unread, as empty slots: the codex shows how much of the Choir's song is left to find.
+    // When the panel runs out of room the last slot that fits stands for every verse after it.
     const unread = CHOIR_FRAGMENTS.length - survey.fragments.length;
-    for (let i = 0; i < unread && y < h - 70 * s; i++) {
+    const fit = Math.max(0, Math.floor((h - 70 * s - y) / (40 * s)) + 1);
+    for (let i = 0; i < Math.min(unread, fit); i++) {
+      const first = survey.fragments.length + i + 1;
+      const label = i === fit - 1 && unread > fit
+        ? `Verses ${first}-${CHOIR_FRAGMENTS.length} unread · wait in Choir ruins`
+        : `Verse ${first} unread · waits in Choir ruins`;
       ctx.strokeStyle = 'rgba(201,178,255,0.35)';
       ctx.setLineDash([4 * s, 4 * s]);
       ctx.strokeRect(rx + 14 * s, y - 14 * s, rw - 28 * s, 30 * s);
       ctx.setLineDash([]);
       setFont(ctx, 13 * s, 600);
       ctx.fillStyle = 'rgba(201,178,255,0.6)';
-      ctx.fillText(`Verse ${survey.fragments.length + i + 1} unread · waits in Choir ruins`, rx + 26 * s, y + 5 * s);
+      ctx.fillText(label, rx + 26 * s, y + 5 * s);
       y += 40 * s;
     }
   };
@@ -170,10 +176,12 @@ function drawWorldCard(ctx, p, x, y, cw, ch, s) {
   ctx.beginPath();
   ctx.rect(x + 2, y + 2, cw - 4, ch - 4);
   ctx.clip();
-  const pr = Math.min(ch * 0.22, cw * 0.13, 34 * s);
-  const px = x + 16 * s + pr, py = y + 14 * s + pr;
+  // A ringed world is drawn at two thirds so its rings (about twice its radius) stay between the card edge and its name.
+  const full = Math.min(ch * 0.22, cw * 0.13, 34 * s);
+  const pr = full * (p.rings ? 0.66 : 1);
+  const px = x + 16 * s + full, py = y + 14 * s + full;
   drawPlanet(ctx, p, px, py, pr, -0.6);
-  const tx = px + pr + 16 * s, tw = x + cw - tx - 10 * s;
+  const tx = px + full + 16 * s, tw = x + cw - tx - 10 * s;
   ctx.textAlign = 'left';
   setFont(ctx, 15 * s, 700);
   ctx.fillStyle = core ? '#7fffe0' : UI.text;
@@ -183,7 +191,7 @@ function drawWorldCard(ctx, p, x, y, cw, ch, s) {
   setFont(ctx, 12 * s, 700);
   ctx.fillStyle = UI.amber;
   ctx.fillText(PLANET_KINDS[p.kind].label, tx, ly);
-  ly = Math.max(ly + 22 * s, py + pr + 22 * s);
+  ly = Math.max(ly + 22 * s, py + full + 22 * s);
   setFont(ctx, 12 * s, 600);
   for (const f of p.features) {
     const site = FEATURES[f].site;
