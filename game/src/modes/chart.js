@@ -167,22 +167,40 @@ export function createChartMode(game, opts = {}) {
       ctx.fillText('DUST MURK', x, y + 3);
     }
 
-    // Resonance bearings: wedges pointing toward unrecovered Echo Cores.
-    for (const hint of survey.hints) {
+    // Resonance bearings: one wedge per unrecovered Echo Core, from the latest star that heard it
+    // (older bearings to the same core would stack into a grey fan).
+    const latestHint = new Map();
+    for (const hint of survey.hints) latestHint.set(hint.coreIndex, hint);
+    for (const hint of latestHint.values()) {
       const core = sector.cores[hint.coreIndex];
-      if (core.found) continue;
+      if (core.found || core.pinpointed) continue;
       const from = sector.stars[hint.fromId];
       const [x, y] = L.toScreen(from.x, from.y);
-      const len = hint.length * L.k;
+      const len = Math.max(hint.length * L.k, 130 * s);
       const g = ctx.createRadialGradient(x, y, 0, x, y, len);
-      g.addColorStop(0, 'rgba(201,178,255,0.32)');
-      g.addColorStop(1, 'rgba(201,178,255,0)');
+      g.addColorStop(0, 'rgba(190,160,255,0.42)');
+      g.addColorStop(0.7, 'rgba(190,160,255,0.16)');
+      g.addColorStop(1, 'rgba(190,160,255,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.arc(x, y, len, hint.angle - hint.spread, hint.angle + hint.spread);
       ctx.closePath();
       ctx.fill();
+      setFont(ctx, 10 * s, 700);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(214,196,255,0.85)';
+      ctx.fillText('RESONANCE', x + Math.cos(hint.angle) * (len + 34 * s), y + Math.sin(hint.angle) * (len + 34 * s) + 3);
+      ctx.strokeStyle = 'rgba(201,178,255,0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 6]);
+      ctx.beginPath();
+      for (const [a, b] of [[0.12, 1]]) {
+        ctx.moveTo(x + Math.cos(hint.angle) * len * a, y + Math.sin(hint.angle) * len * a);
+        ctx.lineTo(x + Math.cos(hint.angle) * len * b, y + Math.sin(hint.angle) * len * b);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // Route flown so far.
@@ -382,7 +400,7 @@ export function createChartMode(game, opts = {}) {
       setFont(ctx, 14 * s, 600);
       ctx.textAlign = 'left';
       ctx.fillStyle = UI.text;
-      ['Pick a star to see the fuel and days', 'a jump costs, and how close the', 'Tide will be when you arrive.', '', 'Teal wedges: Choir resonance.', 'Diamonds: Echo Cores located.', 'Gold lamps: Lamp Stations.'].forEach((l, i) => ctx.fillText(l, x + 14 * s, ty + i * 20 * s));
+      ['Pick a star to see the fuel and days', 'a jump costs, and how close the', 'Tide will be when you arrive.', '', 'Violet wedges: Choir resonance.', 'Diamonds: Echo Cores located.', 'Gold lamps: Lamp Stations.'].forEach((l, i) => ctx.fillText(l, x + 14 * s, ty + i * 20 * s));
       drawRouteLog(ctx, x, w, h, s);
       return;
     }
