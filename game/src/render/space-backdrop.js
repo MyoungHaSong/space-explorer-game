@@ -4,14 +4,25 @@
 import { createRng, fbm3, hashSeed } from '../core/random.js';
 import { rgba, mixColor } from './draw-kit.js';
 
+// [base, accent, rim]: the rim colour glows along the thin edges of the clouds.
 const NEBULA_PALETTES = [
-  [[120, 60, 200], [40, 170, 200]],
-  [[200, 70, 130], [90, 60, 210]],
-  [[40, 130, 160], [140, 220, 170]],
-  [[210, 120, 60], [130, 50, 150]],
-  [[70, 90, 220], [210, 90, 200]],
+  [[120, 60, 200], [40, 170, 200], [240, 90, 150]],
+  [[200, 70, 130], [90, 60, 210], [255, 170, 90]],
+  [[40, 130, 160], [140, 220, 170], [190, 90, 220]],
+  [[210, 120, 60], [130, 50, 150], [90, 200, 230]],
+  [[70, 90, 220], [210, 90, 200], [255, 150, 120]],
 ];
 
+const smoothstep = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * An emission nebula: a faint wash of the base colour over the whole sky, domain-warped clouds
+ * shading from the base to the accent colour, white-hot cores where the gas is densest, and dark
+ * dust lanes (ridged noise) cutting through it all.
+ */
 function paintNebula(seed, w, h, palette) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -19,19 +30,28 @@ function paintNebula(seed, w, h, palette) {
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(w, h);
   const d = img.data;
-  const [c1, c2] = palette;
+  const [c1, c2, rim = c2] = palette;
+  const hot = mixColor(c2, [255, 240, 225], 0.4);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const u = x / h, v = y / h;
       const n1 = fbm3(seed, u * 2.4, v * 2.4, 0.3, 4);
       const n2 = fbm3(seed + 5, u * 2 + n1 * 1.8, v * 2 + n1 * 1.8, 1.7, 5);
-      const dust = fbm3(seed + 11, u * 5, v * 5, 2.1, 3);
-      let dens = Math.max(0, (n2 - 0.42) / 0.38);
-      dens = dens * dens * (1 - Math.max(0, dust - 0.58) * 2.2);
-      const c = mixColor(c1, c2, Math.min(1, Math.max(0, n1 * 1.6 - 0.3)));
+      const ridge = 1 - Math.abs(fbm3(seed + 11, u * 2.2 + n1, v * 2.2 - n1, 2.1, 3) * 2 - 1);
+      const wash = smoothstep(0.4, 0.7, n1) * 0.2;
+      const cloud = smoothstep(0.42, 0.66, n2);
+      const core = smoothstep(0.58, 0.71, n2);
+      const lane = smoothstep(0.9, 0.995, ridge) * cloud;
+      const edge = cloud * (1 - cloud) * 4;
+      let c = mixColor(c1, c2, Math.min(1, Math.max(0, n1 * 1.7 - 0.35)));
+      c = mixColor(c, rim, edge * 0.7);
+      c = mixColor(c, hot, core * 0.6);
+      const shade = 1 - lane * 0.55;
+      const grain = 0.55 + 0.9 * fbm3(seed + 17, u * 9 + n2 * 2, v * 9, 0.7, 3);
+      const a = Math.min(0.8, wash + (cloud * Math.sqrt(cloud) * 0.55 + core * 0.15) * grain) * (1 - lane * 0.45);
       const i = (y * w + x) * 4;
-      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
-      d[i + 3] = Math.max(0, Math.min(1, dens)) * 200;
+      d[i] = c[0] * shade; d[i + 1] = c[1] * shade; d[i + 2] = c[2] * shade;
+      d[i + 3] = a * 225;
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -58,7 +78,7 @@ export function createBackdrop(seed, opts = {}) {
   const palette = opts.palette ?? NEBULA_PALETTES[Math.floor(rng.next() * NEBULA_PALETTES.length)];
   return {
     palette,
-    nebula: paintNebula(hashSeed(seed, 3), opts.w ?? 360, opts.h ?? 225, palette),
+    nebula: paintNebula(hashSeed(seed, 3), opts.w ?? 480, opts.h ?? 300, palette),
     layers: [
       { depth: 0.04, stars: makeStarLayer(rng, 260, 0.4, 1.0, [230, 235, 255]) },
       { depth: 0.12, stars: makeStarLayer(rng, 120, 0.7, 1.5, [240, 240, 255]) },
