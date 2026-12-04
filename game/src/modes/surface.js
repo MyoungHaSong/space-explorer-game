@@ -16,7 +16,7 @@ const RES = 2;
 const FOG_RES = 8;
 const DAY_SECONDS = 40;
 /** Ground camera magnification: the rover and the sites read at a glance, the fog keeps the rest a mystery. */
-const ZOOM = 1.4;
+const ZOOM = 1.6;
 /** Survey reach in world units: the rover works a site from beside it rather than parked on top of it. */
 const SURVEY_RANGE = 62.0;
 
@@ -154,23 +154,56 @@ function buildTerrain(planet) {
   return { height, hazard, gw, gh, canvas };
 }
 
-/** Boulders with cast shadows, painted into the terrain image. */
+/**
+ * Boulders painted into the terrain image: lumpy angular stones (not smooth balls) with a cast
+ * shadow, a sunlit upper-left face, a dark lower flank and a few cracks across the top.
+ */
 function scatterBoulders(ctx, rng, hazard, gw, gh, pal) {
+  const base = mixColor(pal[0], pal[1], 0.45);
+  const lit = mixColor(pal[2], [255, 244, 225], 0.12);
+  const dark = mixColor(pal[0], [0, 0, 0], 0.45);
   for (let i = 0; i < 340; i++) {
     const x = rng.range(0, gw), y = rng.range(0, gh);
     if (hazard[Math.floor(y) * gw + Math.floor(x)] !== SAFE) continue;
     const r = rng.range(1.5, 7);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(x + r * 0.7, y + r * 0.6, r * 1.1, r * 0.8, 0.4, 0, Math.PI * 2);
+    const n = 6 + Math.floor(rng.range(0, 4));
+    const turn = rng.range(0, Math.PI * 2);
+    const pts = [];
+    for (let k = 0; k < n; k++) {
+      const a = turn + (k / n) * Math.PI * 2 + rng.range(-0.25, 0.25);
+      const rr = r * rng.range(0.72, 1.12);
+      pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8]);
+    }
+    const trace = (dx, dy) => {
+      ctx.beginPath();
+      pts.forEach(([px, py], k) => (k ? ctx.lineTo(px + dx, py + dy) : ctx.moveTo(px + dx, py + dy)));
+      ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    trace(r * 0.55, r * 0.5);
     ctx.fill();
-    const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, 0, x, y, r);
-    g.addColorStop(0, rgba(mixColor(pal[2], [255, 255, 255], 0.2)));
-    g.addColorStop(1, rgba(mixColor(pal[0], pal[1], 0.4)));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(x, y, r, r * 0.82, rng.range(0, 3), 0, Math.PI * 2);
+    ctx.save();
+    trace(0, 0);
+    ctx.fillStyle = rgba(dark);
     ctx.fill();
+    ctx.clip();
+    // Lit face: the same outline nudged toward the light, so the dark flank stays along the lower right.
+    ctx.fillStyle = rgba(base);
+    trace(-r * 0.18, -r * 0.16);
+    ctx.fill();
+    ctx.fillStyle = rgba(lit, 0.75);
+    trace(-r * 0.42, -r * 0.4);
+    ctx.fill();
+    if (r > 3.5) {
+      ctx.strokeStyle = rgba(dark, 0.8);
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.5, y - r * rng.range(-0.2, 0.3));
+      ctx.lineTo(x + r * rng.range(-0.1, 0.2), y + r * rng.range(-0.1, 0.2));
+      ctx.lineTo(x + r * 0.3, y + r * 0.55);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 }
 

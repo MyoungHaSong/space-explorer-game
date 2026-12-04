@@ -21,6 +21,7 @@ page.on('pageerror', (e) => problems.push(`pageerror: ${e.stack ?? e.message}`))
 page.on('request', (r) => { if (!r.url().startsWith(`http://localhost:${port}`)) problems.push(`network: ${r.url()}`); });
 
 await page.goto(`http://localhost:${port}/index.html?seed=${seed}`);
+await page.waitForFunction(() => window.paleTide?.mode, null, { timeout: 10000 });
 await page.waitForTimeout(500);
 await page.keyboard.press('Enter');
 

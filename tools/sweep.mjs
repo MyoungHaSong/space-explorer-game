@@ -29,6 +29,7 @@ let stars = 0, worlds = 0;
 for (let seed = first; seed <= last; seed++) {
   scene = `seed ${seed} boot`;
   await page.goto(`http://localhost:${port}/index.html?seed=${seed}`);
+  await page.waitForFunction(() => window.paleTide?.mode, null, { timeout: 10000 });
   await frames(5);
   await page.evaluate((s) => window.paleTide.newSurvey(s), seed);
   const count = await page.evaluate(() => window.paleTide.survey.sector.stars.length);

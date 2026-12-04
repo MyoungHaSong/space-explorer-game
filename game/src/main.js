@@ -1,17 +1,16 @@
 // Pale Tide: boot, the frame loop and the switch between modes (title, flight, chart,
 // surface, outpost, codex, ending). Each mode owns its update and draw.
 
-import { createInput } from './core/input.js';
-import { createAudio } from './core/audio.js';
-import { createSurvey } from './world/survey.js';
-import { createFlightMode } from './modes/flight.js';
-import { createChartMode } from './modes/chart.js';
-import { createSurfaceMode } from './modes/surface.js';
-import { createOutpostMode } from './modes/outpost.js';
-import { createCodexMode } from './modes/codex.js';
-import { createEndingMode } from './modes/ending.js';
-import { createTitleMode } from './modes/title.js';
-import { stageScreenshot } from './shots.js';
+// Every module is fetched in parallel at boot; the screenshot stager only when a shot is asked for.
+const [
+  { createInput }, { createAudio }, { createSurvey },
+  { createTitleMode }, { createFlightMode }, { createChartMode }, { createSurfaceMode },
+  { createOutpostMode }, { createCodexMode }, { createEndingMode },
+] = await Promise.all([
+  import('./core/input.js'), import('./core/audio.js'), import('./world/survey.js'),
+  import('./modes/title.js'), import('./modes/flight.js'), import('./modes/chart.js'), import('./modes/surface.js'),
+  import('./modes/outpost.js'), import('./modes/codex.js'), import('./modes/ending.js'),
+]);
 
 const MODE_FACTORIES = {
   title: createTitleMode,
@@ -99,7 +98,7 @@ function drawPause() {
 
 const seed = Number(params.get('seed')) || (Date.now() % 100000);
 const shot = params.get('shot');
-if (shot) stageScreenshot(game, shot, seed);
+if (shot) (await import('./shots.js')).stageScreenshot(game, shot, seed);
 else game.setMode('title', { seed });
 window.paleTide = game;
 requestAnimationFrame(frame);
