@@ -19,7 +19,18 @@ export function drawMoth(ctx, x, y, angle, scale, t, thrust = 0, scan = 0) {
   ctx.scale(scale, scale);
 
   if (thrust > 0) {
-    const len = 18 + 16 * thrust + Math.sin(t * 50) * 3;
+    const len = 20 + 24 * thrust + Math.sin(t * 50) * 3;
+    // Exhaust bloom behind the nozzles, then the two flames.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bloom = ctx.createRadialGradient(-16, 0, 0, -16, 0, 10 + 10 * thrust);
+    bloom.addColorStop(0, `rgba(255,190,120,${0.55 * Math.min(1, thrust)})`);
+    bloom.addColorStop(1, 'rgba(200,90,255,0)');
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(-16, 0, 10 + 10 * thrust, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     for (const oy of [-3, 3]) {
       const g = ctx.createLinearGradient(-12, 0, -12 - len, 0);
       g.addColorStop(0, 'rgba(255,240,200,0.95)');

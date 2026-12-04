@@ -101,7 +101,8 @@ export function stageScreenshot(game, shot, seed) {
     const out = target.angle + 0.5;
     mode.ship.x = tx + Math.cos(out) * (target.radius + 230);
     mode.ship.y = ty + Math.sin(out) * (target.radius + 230);
-    mode.ship.angle = Math.atan2(ty - mode.ship.y, tx - mode.ship.x) + 0.35;
+    // Closing on the world at an angle: the drift path curves past its limb, not into it.
+    mode.ship.angle = Math.atan2(ty - mode.ship.y, tx - mode.ship.x) + 0.8;
     mode.ship.vx = -Math.sin(out) * 40;
     mode.ship.vy = Math.cos(out) * 40;
     mode.camera.x = (mode.ship.x + tx) / 2;

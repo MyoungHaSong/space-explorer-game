@@ -87,7 +87,7 @@ export function createFlightMode(game, opts = {}) {
     skimming: null,
     near: null,
     time: 0,
-    trajectory: [],
+    trajectory: { pts: [], hit: null },
     message: null,
   };
   if (opts.arrival === 'jump') emitBurst(mode.particles, ship.x, ship.y, [200, 180, 255], 30, 200);
@@ -121,18 +121,27 @@ export function createFlightMode(game, opts = {}) {
     return [ax, ay];
   }
 
+  /**
+   * Coasting path under gravity for the next ~9 s, as [x, y, seconds] points, and what ends it
+   * early: the corona or a world in the way (`hit`), so the pilot sees a burn that is needed.
+   */
   function predictTrajectory(list) {
     const pts = [];
     let x = ship.x, y = ship.y, vx = ship.vx, vy = ship.vy;
     const step = 0.08;
-    for (let i = 0; i < 110; i++) {
+    let hit = null;
+    for (let i = 0; i < 110 && !hit; i++) {
       const [ax, ay] = gravityAt(x, y, list);
       vx += ax * step; vy += ay * step;
       x += vx * step; y += vy * step;
-      if (i % 2 === 0) pts.push([x, y]);
-      if (Math.hypot(x, y) < cls.radius) break;
+      const secs = (i + 1) * step;
+      if (i % 2 === 0) pts.push([x, y, secs]);
+      if (!isGate && Math.hypot(x, y) < cls.radius * 2.4) hit = { label: 'CORONA', secs };
+      const body = list.find((b) => b.kind === 'planet' && dist(x, y, b.x, b.y) < b.r);
+      if (body) hit = { label: `CONTACT ${body.body.name}`, secs };
+      if (hit) pts.push([x, y, secs]);
     }
-    return pts;
+    return { pts, hit };
   }
 
   function scannable(b) {
@@ -521,16 +530,7 @@ export function createFlightMode(game, opts = {}) {
       if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) drawBodyLabel(ctx, b, sx, sy, rr, s);
     }
 
-    // Predicted drift.
-    ctx.fillStyle = 'rgba(255,214,150,0.8)';
-    mode.trajectory.forEach(([x, y], i) => {
-      const [sx, sy] = mode.toScreen(x, y);
-      ctx.globalAlpha = 1 - i / mode.trajectory.length;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
+    drawDriftPath(ctx, mode.trajectory, s);
 
     const [shx, shy] = mode.toScreen(ship.x, ship.y);
     drawScanBeam(ctx, shx, shy, t, s);
@@ -559,6 +559,45 @@ export function createFlightMode(game, opts = {}) {
     list.push(['M', Math.hypot(ship.x, ship.y) > star.wellRadius ? 'star chart — jump ready' : 'star chart (jump beyond the limit)', Math.hypot(ship.x, ship.y) > star.wellRadius]);
     list.push(['C', 'codex', false]);
     return list;
+  }
+
+  /** The coasting path as a fading dashed line with a tick each second, ending in its time or what cuts it short. */
+  function drawDriftPath(ctx, traj, s) {
+    const pts = traj.pts.map(([x, y, secs]) => [...mode.toScreen(x, y), secs]);
+    if (pts.length < 3) return;
+    const danger = traj.hit !== null;
+    const col = danger ? [255, 110, 90] : [255, 214, 150];
+    ctx.save();
+    ctx.lineWidth = 1.6 * s;
+    ctx.setLineDash([6 * s, 5 * s]);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.strokeStyle = rgba(col, 0.85 * (1 - (i / pts.length) * 0.7));
+      ctx.beginPath();
+      ctx.moveTo(pts[i - 1][0], pts[i - 1][1]);
+      ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.fillStyle = rgba(col, 0.9);
+    let nextTick = 1;
+    for (const [x, y, secs] of pts) {
+      if (secs < nextTick) continue;
+      nextTick = Math.floor(secs) + 1;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.4 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // A warning sits where the path ends; a safe path is named a little way along it.
+    const esecs = pts[pts.length - 1][2];
+    const onScreen = pts.filter(([x, y]) => x > 30 * s && y > 30 * s && x < game.w - 30 * s && y < game.h - 30 * s);
+    const anchor = danger ? onScreen[onScreen.length - 1] : onScreen.find((p) => p[2] >= 2.2);
+    if (!anchor) { ctx.restore(); return; }
+    const [ax, ay] = anchor;
+    const label = danger ? `${traj.hit.label} in ${esecs.toFixed(1)} s` : `DRIFT PATH · ${Math.round(esecs)} s`;
+    setFont(ctx, 11 * s, 700);
+    ctx.textAlign = ax > game.w / 2 ? 'right' : 'left';
+    shadowText(ctx, label, ax + (ctx.textAlign === 'left' ? 10 : -10) * s, ay + 4 * s, rgba(col, 0.95));
+    ctx.restore();
   }
 
   function drawBodyLabel(ctx, b, sx, sy, rr, s) {
