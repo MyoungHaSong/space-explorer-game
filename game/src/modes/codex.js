@@ -98,6 +98,18 @@ export function createCodexMode(game, opts) {
       }
       y += 10 * s;
     }
+    // The verses still unread, as empty slots: the codex shows how much of the Choir's song is left to find.
+    const unread = CHOIR_FRAGMENTS.length - survey.fragments.length;
+    for (let i = 0; i < unread && y < h - 70 * s; i++) {
+      ctx.strokeStyle = 'rgba(201,178,255,0.35)';
+      ctx.setLineDash([4 * s, 4 * s]);
+      ctx.strokeRect(rx + 14 * s, y - 14 * s, rw - 28 * s, 30 * s);
+      ctx.setLineDash([]);
+      setFont(ctx, 13 * s, 600);
+      ctx.fillStyle = 'rgba(201,178,255,0.6)';
+      ctx.fillText(`Verse ${survey.fragments.length + i + 1} unread · waits in Choir ruins`, rx + 26 * s, y + 5 * s);
+      y += 40 * s;
+    }
   };
 
   return mode;
