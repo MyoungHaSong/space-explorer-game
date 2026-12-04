@@ -16,7 +16,7 @@ const RES = 2;
 const FOG_RES = 8;
 const DAY_SECONDS = 40;
 /** Ground camera magnification: the rover and the sites read at a glance, the fog keeps the rest a mystery. */
-const ZOOM = 1.6;
+const ZOOM = 1.62;
 /** Survey reach in world units: the rover works a site from beside it rather than parked on top of it. */
 const SURVEY_RANGE = 62.0;
 
