@@ -188,7 +188,8 @@ export function stageScreenshot(game, shot, seed) {
     const side = a + 0.7;
     mode.rover.x = site.x - Math.cos(side) * 44;
     mode.rover.y = site.y - Math.sin(side) * 44;
-    mode.rover.angle = side + 0.4;
+    // Broadside to the core, so the cradle sits off the rover's flank rather than under its nose.
+    mode.rover.angle = side - Math.PI / 2 + 0.2;
     mode.camera.x = mode.rover.x - Math.cos(a) * 120;
     mode.camera.y = mode.rover.y - Math.sin(a) * 60;
     mode.toast = null;

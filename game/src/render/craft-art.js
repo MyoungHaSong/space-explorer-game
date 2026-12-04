@@ -119,34 +119,74 @@ export function drawRover(ctx, x, y, angle, scale, t, moving) {
   ctx.closePath();
   ctx.fill();
   const bob = moving ? Math.sin(t * 30) * 0.4 : 0;
-  ctx.fillStyle = '#1c1b26';
-  for (const wx of [-9, 0, 9]) {
+  // Ground shadow, then six treaded wheels on rocker arms.
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(1.5, 2, 16, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#6d6578';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-10, -8.5); ctx.lineTo(10, -8.5);
+  ctx.moveTo(-10, 8.5); ctx.lineTo(10, 8.5);
+  ctx.stroke();
+  const roll = moving ? (t * 14) % 2 : 0;
+  for (const wx of [-9.5, 0, 9.5]) {
     for (const wy of [-8.5, 8.5]) {
-      ctx.fillRect(wx - 3.2, wy - 2.2 + bob, 6.4, 4.4);
+      ctx.fillStyle = '#1c1b26';
+      ctx.beginPath();
+      ctx.roundRect(wx - 3.4, wy - 2.4 + bob, 6.8, 4.8, 1.4);
+      ctx.fill();
+      ctx.fillStyle = '#3d3a4c';
+      for (let k = -3 + roll; k < 3.4; k += 2) ctx.fillRect(wx + k - 0.4, wy - 2.4 + bob, 0.8, 4.8);
     }
   }
-  ctx.fillStyle = '#e9dfc8';
+  // Hull: a rounded chassis with a light top deck.
+  const hull = ctx.createLinearGradient(0, -6.5, 0, 6.5);
+  hull.addColorStop(0, '#f6efdf');
+  hull.addColorStop(1, '#b4a993');
+  ctx.fillStyle = hull;
   ctx.strokeStyle = '#2b2540';
   ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(13, -5); ctx.lineTo(13, 5); ctx.lineTo(-12, 6); ctx.lineTo(-13, -6); ctx.closePath();
+  ctx.roundRect(-13, -6.5, 27, 13, 3.5);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#4c4566';
-  ctx.fillRect(-8, -3.5, 12, 7);
-  ctx.fillStyle = '#ffc46b';
-  ctx.fillRect(10.5, -4, 2.5, 2);
-  ctx.fillRect(10.5, 2, 2.5, 2);
-  ctx.save();
-  ctx.translate(-5, 0);
-  ctx.rotate(t * 1.5);
-  ctx.strokeStyle = '#d8d2c0';
-  ctx.lineWidth = 1.2;
+  // Solar deck at the back, cab with a tinted canopy at the front.
+  ctx.fillStyle = '#2c3a66';
+  ctx.fillRect(-11.5, -4.5, 9, 9);
+  ctx.strokeStyle = '#8fa6d8';
+  ctx.lineWidth = 0.4;
   ctx.beginPath();
-  ctx.arc(0, 0, 4, -1.2, 1.2);
+  ctx.moveTo(-7, -4.5); ctx.lineTo(-7, 4.5);
+  ctx.moveTo(-11.5, 0); ctx.lineTo(-2.5, 0);
   ctx.stroke();
+  const glass = ctx.createLinearGradient(4, -4, 11, 4);
+  glass.addColorStop(0, '#7fd8ff');
+  glass.addColorStop(1, '#2a3560');
+  ctx.fillStyle = glass;
   ctx.beginPath();
-  ctx.moveTo(0, 0); ctx.lineTo(4, 0);
+  ctx.roundRect(4, -4, 7.5, 8, 2.5);
+  ctx.fill();
+  ctx.fillStyle = '#ffc46b';
+  ctx.fillRect(12.4, -5, 1.8, 2);
+  ctx.fillRect(12.4, 3, 1.8, 2);
+  // The scanner dish turning on its mast.
+  ctx.save();
+  ctx.translate(0.5, 0);
+  ctx.fillStyle = '#4c4566';
+  ctx.beginPath();
+  ctx.arc(0, 0, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.rotate(t * 1.5);
+  ctx.strokeStyle = '#ece4d0';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.8, -1.1, 1.1);
+  ctx.stroke();
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(4.4, 0);
   ctx.stroke();
   ctx.restore();
   ctx.restore();
