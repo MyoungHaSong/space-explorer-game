@@ -254,10 +254,20 @@ export function createChartMode(game, opts = {}) {
         continue;
       }
       if (star.known < 1) {
-        ctx.fillStyle = star.lost ? 'rgba(230,225,255,0.2)' : 'rgba(200,210,240,0.5)';
+        // Uncharted: a faint signal with a dashed ring, so the unknown east reads as places still to reach.
+        ctx.fillStyle = star.lost ? 'rgba(230,225,255,0.2)' : 'rgba(200,214,255,0.7)';
         ctx.beginPath();
-        ctx.arc(x, y, 1.8 * s, 0, Math.PI * 2);
+        ctx.arc(x, y, 2.2 * s, 0, Math.PI * 2);
         ctx.fill();
+        if (!star.lost) {
+          ctx.strokeStyle = 'rgba(170,190,255,0.35)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2 * s, 3 * s]);
+          ctx.beginPath();
+          ctx.arc(x, y, 7 * s, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
         continue;
       }
       const cls = STAR_CLASSES[star.cls];
@@ -300,6 +310,11 @@ export function createChartMode(game, opts = {}) {
         ctx.beginPath();
         ctx.moveTo(x, y - pr); ctx.lineTo(x + pr, y); ctx.lineTo(x, y + pr); ctx.lineTo(x - pr, y); ctx.closePath();
         ctx.stroke();
+        setFont(ctx, 11 * s, 800);
+        ctx.textAlign = 'center';
+        shadowText(ctx, 'ECHO CORE', x, y - 18 * s, '#7fffe0');
+        setFont(ctx, 11 * s, 600);
+        shadowText(ctx, star.name, x, y + 26 * s, UI.text);
       }
       if (star.visited || star === mode.hover || star === mode.selected || star.outpost) {
         setFont(ctx, 11 * s, 600);
@@ -397,7 +412,7 @@ export function createChartMode(game, opts = {}) {
   }
 
   function drawLegend(ctx, w, h, s) {
-    const items = [['◆', '#7fffe0', 'Echo Core'], ['▮', UI.amber, 'Lamp Station'], ['◯', UI.text, 'Charted'], ['◔', UI.violet, 'Resonance'], ['▌', UI.tide, 'Pale Tide']];
+    const items = [['◆', '#7fffe0', 'Echo Core'], ['▮', UI.amber, 'Lamp Station'], ['◯', UI.text, 'Charted'], ['∷', 'rgba(200,214,255,0.8)', 'Uncharted'], ['◔', UI.violet, 'Resonance'], ['▌', UI.tide, 'Pale Tide']];
     let x = w - 16 * s;
     setFont(ctx, 12 * s, 600);
     ctx.textAlign = 'right';

@@ -58,6 +58,15 @@ function midRunSurvey(seed) {
   return survey;
 }
 
+/** Locates the next unfound Echo Core as a rumour or an inscription would: its star goes on the chart with its mark. */
+function pinpointNextCore(survey) {
+  const core = survey.sector.cores.find((c) => !c.found);
+  if (!core) return;
+  core.pinpointed = true;
+  const cs = survey.sector.stars[core.starId];
+  if (cs.known < 1) cs.known = 1;
+}
+
 /** A visited system with a ringed giant and several worlds, for the flight scene. */
 function scenicStar(survey) {
   const visited = survey.sector.stars.filter((s) => s.visited && !s.special);
@@ -136,8 +145,7 @@ export function stageScreenshot(game, shot, seed) {
     game.setMode('chart', {});
     const here = currentStar(survey);
     const reach = survey.sector.stars.filter((s) => !s.visited && jumpBlocker(survey, s) === null).sort((a, b) => b.x - a.x);
-    const core = survey.sector.cores.find((c) => !c.found);
-    if (core) core.pinpointed = true;
+    pinpointNextCore(survey);
     game.mode.selected = reach[0] ?? here;
     return;
   }
@@ -172,6 +180,7 @@ export function stageScreenshot(game, shot, seed) {
   }
 
   if (shot === 'codex') {
+    pinpointNextCore(survey);
     game.setMode('codex', {});
     return;
   }
