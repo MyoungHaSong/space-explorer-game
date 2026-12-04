@@ -18,6 +18,27 @@ function hueShift(c, shift) {
   return [c[0] * (1 + k * 0.4), c[1] * (1 - Math.abs(k) * 0.15), c[2] * (1 - k * 0.4)];
 }
 
+/**
+ * Dune and rock worlds of the same kind should not look like twins: each seed picks one trait,
+ * frost caps on its poles, dark basalt plains, or a canyon system cut across it.
+ */
+function dryWorldVariant(s, x, y, z, n, c) {
+  switch ((s >>> 5) % 3) {
+    case 0: {
+      const cap = Math.abs(y) - 0.74 - (n - 0.5) * 0.25;
+      return cap > 0 ? mixColor(c, [236, 240, 248], Math.min(0.9, cap * 9)) : c;
+    }
+    case 1: {
+      const plain = fbm3(s + 31, x * 1.6, y * 1.6, z * 1.6, 3);
+      return plain > 0.56 ? mixColor(c, [62, 48, 44], Math.min(0.7, (plain - 0.56) * 6)) : c;
+    }
+    default: {
+      const canyon = Math.abs(fbm3(s + 17, x * 2.6, y * 2.6, z * 2.6, 4) - 0.5);
+      return canyon < 0.035 ? mixColor(c, [70, 36, 24], 0.65 * (1 - canyon / 0.035)) : c;
+    }
+  }
+}
+
 /** Colour of one point on a planet's sphere (x, y, z on the unit sphere). */
 function surfaceColor(planet, x, y, z) {
   const pal = PLANET_KINDS[planet.kind].palette;
@@ -62,11 +83,11 @@ function surfaceColor(planet, x, y, z) {
     }
     case 'desert': {
       const dune = 0.5 + 0.5 * Math.sin((x + y * 0.4) * 22 + n * 9);
-      return ramp(pal, n * 0.75 + dune * 0.2);
+      return dryWorldVariant(s, x, y, z, n, ramp(pal, n * 0.75 + dune * 0.2));
     }
     default: {
       const crater = fbm3(s + 2, x * 8, y * 8, z * 8, 2);
-      return ramp(pal, n * 0.8 + (crater > 0.66 ? -0.25 : 0) + (crater > 0.6 && crater < 0.66 ? 0.15 : 0));
+      return dryWorldVariant(s, x, y, z, n, ramp(pal, n * 0.8 + (crater > 0.66 ? -0.25 : 0) + (crater > 0.6 && crater < 0.66 ? 0.15 : 0)));
     }
   }
 }
