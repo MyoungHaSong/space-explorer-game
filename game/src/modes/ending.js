@@ -10,6 +10,82 @@ import { UI, setFont, shadowText, panel, button, wrapText } from '../render/draw
 import { SECTOR_W, SECTOR_H } from '../world/sector.js';
 import { surveyScore } from '../world/survey.js';
 
+/**
+ * The four Echo Cores seated on the Gate's outer ring, each feeding a thread of light into the eye,
+ * and the song they sound rolling outward as slow rings.
+ */
+function drawSoundingCores(ctx, x, y, r, t, s) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 3; k++) {
+    const phase = (t * 0.22 + k / 3) % 1;
+    ctx.strokeStyle = `rgba(150,255,225,${0.28 * (1 - phase)})`;
+    ctx.lineWidth = (2 + 5 * (1 - phase)) * s;
+    ctx.beginPath();
+    ctx.arc(x, y, r * (2.1 + phase * 3.4), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const seat = r * 2.15;
+  for (let i = 0; i < 4; i++) {
+    const a = -Math.PI / 2 + (i / 4) * Math.PI * 2 + t * 0.05;
+    const cx = x + Math.cos(a) * seat, cy = y + Math.sin(a) * seat;
+    const thread = ctx.createLinearGradient(cx, cy, x, y);
+    thread.addColorStop(0, 'rgba(200,255,240,0.75)');
+    thread.addColorStop(1, 'rgba(120,255,220,0.05)');
+    ctx.strokeStyle = thread;
+    ctx.lineWidth = 3 * s;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 34 * s);
+    halo.addColorStop(0, 'rgba(170,255,235,0.7)');
+    halo.addColorStop(1, 'rgba(170,255,235,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // The cores themselves: cut diamonds with a white heart, as the HUD shows them.
+  for (let i = 0; i < 4; i++) {
+    const a = -Math.PI / 2 + (i / 4) * Math.PI * 2 + t * 0.05;
+    const cx = x + Math.cos(a) * seat, cy = y + Math.sin(a) * seat;
+    const d = (13 + Math.sin(t * 3 + i * 1.7) * 1.5) * s;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = 'rgba(140,255,228,0.95)';
+    ctx.shadowBlur = 18 * s;
+    ctx.fillStyle = '#6ff7d8';
+    ctx.beginPath();
+    ctx.moveTo(0, -d * 1.25);
+    ctx.lineTo(d * 0.8, 0);
+    ctx.lineTo(0, d * 1.25);
+    ctx.lineTo(-d * 0.8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(245,255,252,0.95)';
+    ctx.beginPath();
+    ctx.moveTo(0, -d * 0.6);
+    ctx.lineTo(d * 0.36, 0);
+    ctx.lineTo(0, d * 0.6);
+    ctx.lineTo(-d * 0.36, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,60,60,0.8)';
+    ctx.lineWidth = 1.5 * s;
+    ctx.beginPath();
+    ctx.moveTo(0, -d * 1.25);
+    ctx.lineTo(d * 0.8, 0);
+    ctx.lineTo(0, d * 1.25);
+    ctx.lineTo(-d * 0.8, 0);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 export function createEndingMode(game) {
   const survey = game.survey;
   const ending = survey.ending;
@@ -43,6 +119,7 @@ export function createEndingMode(game) {
         ctx.stroke();
       }
       ctx.restore();
+      drawSoundingCores(ctx, w * 0.25, h * 0.48, 120 * s, t, s);
       drawMoth(ctx, w * 0.25 - 200 * s + Math.min(1, t / 6) * 180 * s, h * 0.48 + 90 * s - Math.min(1, t / 6) * 80 * s, -0.4, 2.4 * s, t, 0.8, 1);
     } else {
       drawStar(ctx, w * 0.18, h * 0.3, 40 * s, [230, 225, 255], t);
