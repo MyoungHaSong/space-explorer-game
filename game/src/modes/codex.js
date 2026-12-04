@@ -4,6 +4,7 @@
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
 import { drawPlanet } from '../render/planet-painter.js';
 import { drawCoreSlots, ageLog } from '../render/hud.js';
+import { drawRouteMap } from '../render/route-map.js';
 import { UI, setFont, shadowText, panel, wrapText } from '../render/draw-kit.js';
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
 import { CHOIR_FRAGMENTS } from '../world/lore.js';
@@ -72,8 +73,14 @@ export function createCodexMode(game, opts) {
     const oy = gy + 102 * s;
     drawOrders(ctx, survey, rx, oy, rw, s);
 
+    // The Reach so far, at the foot of the column: route, Tide, cores and Gate in one glance.
+    const mapH = 192 * s;
+    const mapY = h - 50 * s - mapH;
+    drawRouteMap(ctx, survey, rx, mapY, rw, mapH, s, mode.time, 'THE REACH SO FAR');
+
     const iy = oy + ORDERS_H * s + 12 * s;
-    panel(ctx, rx, iy, rw, h - iy - 50 * s, { title: 'CHOIR INSCRIPTIONS', titleSize: 13 * s, edge: UI.violet, titleColor: UI.violet });
+    const ib = mapY - 12 * s;
+    panel(ctx, rx, iy, rw, ib - iy, { title: 'CHOIR INSCRIPTIONS', titleSize: 13 * s, edge: UI.violet, titleColor: UI.violet });
     let y = iy + 50 * s;
     if (survey.fragments.length === 0) {
       setFont(ctx, 13 * s, 600);
@@ -85,7 +92,7 @@ export function createCodexMode(game, opts) {
     }
     for (const title of survey.fragments.slice().reverse()) {
       const frag = CHOIR_FRAGMENTS.find((f) => f.title === title);
-      if (!frag || y > h - 80 * s) break;
+      if (!frag || y > ib - 30 * s) break;
       setFont(ctx, 14 * s, 700);
       ctx.fillStyle = UI.violet;
       ctx.fillText(frag.title, rx + 14 * s, y);
@@ -101,7 +108,7 @@ export function createCodexMode(game, opts) {
     // The verses still unread, as empty slots: the codex shows how much of the Choir's song is left to find.
     // When the panel runs out of room the last slot that fits stands for every verse after it.
     const unread = CHOIR_FRAGMENTS.length - survey.fragments.length;
-    const fit = Math.max(0, Math.floor((h - 70 * s - y) / (40 * s)) + 1);
+    const fit = Math.max(0, Math.floor((ib - 20 * s - y) / (40 * s)) + 1);
     for (let i = 0; i < Math.min(unread, fit); i++) {
       const first = survey.fragments.length + i + 1;
       const label = i === fit - 1 && unread > fit
