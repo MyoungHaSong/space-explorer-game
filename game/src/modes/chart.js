@@ -128,8 +128,8 @@ export function createChartMode(game, opts = {}) {
     ctx.rect(L.ox, top, SECTOR_W * L.k, bottom - top);
     ctx.clip();
     const g = ctx.createLinearGradient(L.ox + (front - 500) * L.k, 0, L.ox + front * L.k, 0);
-    g.addColorStop(0, 'rgba(225,215,255,0.5)');
-    g.addColorStop(1, 'rgba(225,215,255,0.1)');
+    g.addColorStop(0, 'rgba(200,188,250,0.34)');
+    g.addColorStop(1, 'rgba(200,188,250,0.06)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(L.ox, top);
@@ -140,7 +140,7 @@ export function createChartMode(game, opts = {}) {
     // Inside the front: drifting pale mist, so the Tide reads as a fog eating the stars.
     ctx.save();
     ctx.clip();
-    ctx.globalAlpha = 0.75;
+    ctx.globalAlpha = 0.5;
     ctx.globalCompositeOperation = 'lighter';
     const mist = tideMist();
     const tw = mist.width * 2;
