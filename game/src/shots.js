@@ -95,7 +95,7 @@ export function stageScreenshot(game, shot, seed) {
     const giant = star.planets.find((p) => p !== target && p.rings) ?? star.planets.find((p) => p !== target && p.kind === 'gas');
     // Swing the giant close to the target so one frame holds both.
     if (giant) giant.angle = target.angle + (giant.orbit > target.orbit ? 0.3 : -0.3);
-    game.setMode('flight', { arrival: 'shot', zoom: 0.7 });
+    game.setMode('flight', { arrival: 'shot', zoom: 0.78 });
     const mode = game.mode;
     const tx = Math.cos(target.angle) * target.orbit, ty = Math.sin(target.angle) * target.orbit;
     const out = target.angle + 0.5;
@@ -110,7 +110,7 @@ export function stageScreenshot(game, shot, seed) {
     if (giant) {
       // Turn the giant along its orbit to the open right-hand side of the frame.
       const z = mode.camera.zoom;
-      const want = [mode.camera.x + (game.w * 0.7 - game.w / 2) / z, mode.camera.y + (game.h * 0.52 - game.h / 2) / z];
+      const want = [mode.camera.x + (game.w * 0.7 - game.w / 2) / z, mode.camera.y + (game.h * 0.45 - game.h / 2) / z];
       giant.angle = Math.atan2(want[1], want[0]);
     }
     // Turn every other world along its orbit to the nearest spot that is in open frame: clear of the
