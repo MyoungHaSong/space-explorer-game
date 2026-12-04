@@ -93,6 +93,7 @@ export function nextObjective(survey, landedOn = null) {
   if (gap < 250) return { text: `The Tide is ${Math.round(gap)} ly behind: jump east`, urgent: true };
   if (survey.coresHeld.length >= CORE_COUNT) {
     const gate = sector.stars[sector.gateId];
+    if (here.id === gate.id) return { text: "Fly into the Gate's eye to sound the four cores", urgent: false };
     return { text: `All 4 cores aboard: sound the Choir Gate, ${Math.round(gate.x - here.x)} ly east`, urgent: false };
   }
   const open = (p) => p.scanned && p.features.includes('core') && !sector.cores[p.coreIndex].found;
