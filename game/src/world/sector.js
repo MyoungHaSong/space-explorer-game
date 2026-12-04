@@ -21,7 +21,8 @@ export const STAR_CLASSES = {
 
 /** Where the Pale Tide's front stands (chart x) on a given day. */
 export function tideFrontX(day) {
-  return -260 + 26 * day + 0.07 * day * day;
+  // Slow at first, then gaining: tools/route-sim.mjs keeps a searching pilot (3.5 days a system) mostly ahead.
+  return -260 + 24 * day + 0.05 * day * day;
 }
 
 function placeStars(rng) {
