@@ -196,7 +196,7 @@ while (Date.now() - t0 < seconds * 1000) {
       const goal = open.length && m.o2 > home / 110 + 6 ? open[0] : m.lander;
       const diff = ((Math.atan2(goal.y - r.y, goal.x - r.x) - r.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       const dist = d(goal);
-      // Close in with short pulses so the rover stops inside the 62 m survey ring instead of coasting past it.
+      // Short pulses on the approach: the rover stops inside the 62 m survey reach, not past it.
       return { atGoal: dist < 36 && Math.abs(r.speed) < 40, home: goal === m.lander, turn: Math.abs(diff) < 0.15 ? '' : diff > 0 ? 'd' : 'a', go: Math.abs(diff) < 1.1 && dist > 30, pulse: dist < 160 ? 60 : 160 };
     });
     if (!plan) { /* left the surface */ }

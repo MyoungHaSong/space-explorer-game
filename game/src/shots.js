@@ -194,11 +194,12 @@ export function stageScreenshot(game, shot, seed) {
       mode.tracks.push([x, y, Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x)]);
     }
     const a = Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x);
-    // Parked at the edge of survey range below-left of the site, nose on the core, so the core,
-    // its label above it and the headlight on it all show, and the light stays off the title.
-    mode.rover.x = site.x - 50;
-    mode.rover.y = site.y + 34;
-    mode.rover.angle = Math.atan2(-34, 50);
+    // The rover waits inside survey reach, below and left of the core with its nose on it:
+    // core, label and headlight all read, and the light stays clear of the title.
+    const park = [-50, 34];
+    mode.rover.x = site.x + park[0];
+    mode.rover.y = site.y + park[1];
+    mode.rover.angle = Math.atan2(-park[1], -park[0]);
     mode.camera.x = mode.rover.x - Math.cos(a) * 120;
     mode.camera.y = mode.rover.y - Math.sin(a) * 60;
     mode.toast = null;

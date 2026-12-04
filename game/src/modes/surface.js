@@ -17,7 +17,7 @@ const FOG_RES = 8;
 const DAY_SECONDS = 40;
 /** Ground camera magnification: the rover and the sites read at a glance, the fog keeps the rest a mystery. */
 const ZOOM = 1.4;
-/** How close (world units) the rover must be to survey a site: far enough that it parks beside it, not on it. */
+/** Survey reach in world units: the rover works a site from beside it rather than parked on top of it. */
 const SURVEY_RANGE = 62;
 
 const SITE_STYLE = {
@@ -297,7 +297,7 @@ export function createSurfaceMode(game, opts) {
     }
 
     // Sites: drive up and hold E to survey.
-    const near = sites.find((s) => !planet.sitesTaken.includes(s.id) && dist(s.x, s.y, rover.x, rover.y) < SURVEY_RANGE);
+    const near = sites.find((site) => !planet.sitesTaken.includes(site.id) && dist(site.x, site.y, rover.x, rover.y) < SURVEY_RANGE);
     if (near && (input.down('e') || input.mouse.right)) {
       if (!mode.surveying || mode.surveying.site !== near) mode.surveying = { site: near, progress: 0 };
       mode.surveying.progress += dt / 1.1;
@@ -397,7 +397,8 @@ export function createSurfaceMode(game, opts) {
     drawLander(ctx, lsx, lsy, 1.6, t);
 
     const [rsx, rsy] = atGround(mode.rover.x, mode.rover.y);
-    drawRover(ctx, rsx, rsy, mode.rover.angle, 2.2, t, Math.abs(mode.rover.speed) > 10);
+    const rolling = Math.abs(mode.rover.speed) > 10;
+    drawRover(ctx, rsx, rsy, mode.rover.angle, 2.2, t, rolling);
     drawParticles(ctx, mode.particles, atGround, 1);
 
     ctx.imageSmoothingQuality = 'high';
