@@ -20,7 +20,7 @@ export function createChartMode(game, opts = {}) {
     selected: opts.selectId !== undefined ? sector.stars[opts.selectId] : null,
     warp: null,
     toast: null,
-    backdrop: createBackdrop(sector.seed, { palette: [[70, 50, 150], [30, 110, 150]] }),
+    backdrop: createBackdrop(sector.seed, { palette: [[70, 50, 150], [30, 110, 150], [170, 80, 170]] }),
   };
 
   const layout = () => {
