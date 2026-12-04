@@ -2,18 +2,7 @@
 // surface, outpost, codex, ending). Each mode owns its update and draw.
 
 // The modules are fetched side by side at boot (the screenshot stager only when a shot is asked for).
-const [
-  { createInput },
-  { createAudio },
-  { createSurvey },
-  { createTitleMode },
-  { createFlightMode },
-  { createChartMode },
-  { createSurfaceMode },
-  { createOutpostMode },
-  { createCodexMode },
-  { createEndingMode },
-] = await Promise.all([
+const [{ createInput }, { createAudio }, { createSurvey }, ...modeModules] = await Promise.all([
   import('./core/input.js'),
   import('./core/audio.js'),
   import('./world/survey.js'),
@@ -25,15 +14,16 @@ const [
   import('./modes/codex.js'),
   import('./modes/ending.js'),
 ]);
+const [title, flight, chart, surface, outpost, codex, ending] = modeModules;
 
 const MODE_FACTORIES = {
-  title: createTitleMode,
-  flight: createFlightMode,
-  chart: createChartMode,
-  surface: createSurfaceMode,
-  outpost: createOutpostMode,
-  codex: createCodexMode,
-  ending: createEndingMode,
+  title: title.createTitleMode,
+  flight: flight.createFlightMode,
+  chart: chart.createChartMode,
+  surface: surface.createSurfaceMode,
+  outpost: outpost.createOutpostMode,
+  codex: codex.createCodexMode,
+  ending: ending.createEndingMode,
 };
 
 const canvas = document.getElementById('game');
