@@ -150,8 +150,8 @@ export function completeScan(survey, planet) {
   survey.credits += value;
   survey.stats.scans++;
   survey.codexPlanets.push(planet.id);
-  const tags = planet.features.map((f) => FEATURES[f].label).join(', ');
-  addLog(survey, planet.features.includes('core') ? 'core' : 'scan', `${planet.name}: ${PLANET_KINDS[planet.kind].label}. ${tags}`, value);
+  const tags = planet.features.map((f) => FEATURES[f].short).join(', ');
+  addLog(survey, planet.features.includes('core') ? 'core' : 'scan', `Surveyed ${planet.name}: ${PLANET_KINDS[planet.kind].label.toLowerCase()}${tags ? ` · ${tags}` : ''}`, value);
   const core = nearestOpenCore(survey, star.x, star.y);
   if (core && !planet.features.includes('core')) {
     const cs = survey.sector.stars[core.starId];

@@ -487,6 +487,7 @@ export function createSurfaceMode(game, opts) {
 
   function drawSiteMarkers(ctx, s) {
     const { w, h } = game;
+    const arrows = [];
     for (const site of sites) {
       if (planet.sitesTaken.includes(site.id) || !siteKnown(site)) continue;
       const [sx, sy] = mode.toScreen(site.x, site.y);
@@ -503,20 +504,44 @@ export function createSurfaceMode(game, opts) {
         const a = Math.atan2(sy - h / 2, sx - w / 2);
         // Edge arrows stay between the top panels and the prompt list.
         const ex = clamp(w / 2 + Math.cos(a) * w, 30 * s, w - 30 * s), ey = clamp(h / 2 + Math.sin(a) * h, 230 * s, h - 150 * s);
-        ctx.save();
-        ctx.translate(ex, ey);
-        ctx.rotate(a);
-        ctx.fillStyle = rgba(c, 1);
-        ctx.beginPath();
-        ctx.moveTo(11 * s, 0); ctx.lineTo(-6 * s, -7 * s); ctx.lineTo(-6 * s, 7 * s); ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-        setFont(ctx, 11 * s, 700);
-        ctx.textAlign = 'center';
-        const label = `${SITE_STYLE[site.kind].label} ${d} m`;
-        const half = ctx.measureText(label).width / 2 + 6 * s;
-        shadowText(ctx, label, clamp(ex - Math.cos(a) * 34 * s, half, w - half), ey - Math.sin(a) * 18 * s, rgba(c, 1));
+        arrows.push({ site, a, ex, ey, d, c });
       }
+    }
+    drawEdgeArrows(ctx, arrows, s);
+  }
+
+  /** Off-screen sites as arrows on the screen edge; close arrows merge and labels never overlap. */
+  function drawEdgeArrows(ctx, arrows, s) {
+    const { w, h } = game;
+    const groups = [];
+    for (const ar of arrows.sort((p, q) => p.d - q.d)) {
+      const near = groups.find((g) => Math.hypot(g.ex - ar.ex, g.ey - ar.ey) < 44 * s);
+      if (near) near.more += 1;
+      else groups.push({ ...ar, more: 0 });
+    }
+    const lineH = 16 * s;
+    const placed = [];
+    setFont(ctx, 11 * s, 700);
+    ctx.textAlign = 'center';
+    for (const g of groups) {
+      ctx.save();
+      ctx.translate(g.ex, g.ey);
+      ctx.rotate(g.a);
+      ctx.fillStyle = rgba(g.c, 1);
+      ctx.beginPath();
+      ctx.moveTo(11 * s, 0); ctx.lineTo(-6 * s, -7 * s); ctx.lineTo(-6 * s, 7 * s); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      const label = `${SITE_STYLE[g.site.kind].label} ${g.d} m${g.more ? `  (+${g.more})` : ''}`;
+      const half = ctx.measureText(label).width / 2 + 6 * s;
+      const lx = clamp(g.ex - Math.cos(g.a) * 34 * s, half, w - half);
+      let ly = g.ey - Math.sin(g.a) * 18 * s;
+      // Step a label toward the middle of the screen until it clears every label already drawn.
+      const step = g.ey > h / 2 ? -lineH : lineH;
+      const hits = () => placed.some((r) => Math.abs(r.x - lx) < r.half + half && Math.abs(r.y - ly) < lineH);
+      for (let k = 0; k < 10 && hits(); k++) ly += step;
+      placed.push({ x: lx, y: ly, half });
+      shadowText(ctx, label, lx, ly, rgba(g.c, 1));
     }
   }
 

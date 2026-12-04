@@ -16,17 +16,20 @@ export const PLANET_KINDS = {
   gas: { label: 'Gas giant', landable: false, value: 28, palette: [[120, 76, 60], [210, 160, 110], [250, 228, 190]], atmo: [255, 210, 170] },
 };
 
-/** Survey features a scan can reveal; `site` names the surface site a feature puts on the ground. */
+/**
+ * Survey features a scan can reveal; `site` names the surface site a feature puts on the ground,
+ * `short` is the word the discovery log uses.
+ */
 export const FEATURES = {
-  minerals: { label: 'Rich mineral veins', value: 18, site: 'minerals' },
-  volatiles: { label: 'Volatile ice (fuel)', value: 10, site: 'fuel' },
-  ruins: { label: 'Choir ruins', value: 40, site: 'ruins' },
-  probe: { label: 'Crashed survey probe', value: 20, site: 'probe' },
-  life: { label: 'Living lantern-moss', value: 45, site: 'life' },
-  storms: { label: 'Surface storms (O2 drain)', value: 8, site: null },
-  vents: { label: 'Magma vents (hull hazard)', value: 8, site: null },
-  deuterium: { label: 'Deuterium-rich upper air', value: 12, site: null },
-  core: { label: 'Choir resonance: overwhelming', value: 120, site: 'core' },
+  minerals: { label: 'Rich mineral veins', short: 'ore', value: 18, site: 'minerals' },
+  volatiles: { label: 'Volatile ice (fuel)', short: 'fuel ice', value: 10, site: 'fuel' },
+  ruins: { label: 'Choir ruins', short: 'ruins', value: 40, site: 'ruins' },
+  probe: { label: 'Crashed survey probe', short: 'probe', value: 20, site: 'probe' },
+  life: { label: 'Living lantern-moss', short: 'life', value: 45, site: 'life' },
+  storms: { label: 'Surface storms (O2 drain)', short: 'storms', value: 8, site: null },
+  vents: { label: 'Magma vents (hull hazard)', short: 'vents', value: 8, site: null },
+  deuterium: { label: 'Deuterium-rich upper air', short: 'deuterium', value: 12, site: null },
+  core: { label: 'Choir resonance: overwhelming', short: 'ECHO CORE', value: 120, site: 'core' },
 };
 
 const FEATURE_POOLS = {

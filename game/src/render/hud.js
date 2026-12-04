@@ -1,7 +1,7 @@
 // The Moth's instruments: stores and Tide panel, Echo Core slots, the discovery log,
 // key prompts, location title and discovery banners. Shared by every mode.
 
-import { UI, panel, gauge, setFont, shadowText, logIcon, logColor, easeOutCubic } from './draw-kit.js';
+import { UI, panel, gauge, setFont, shadowText, logIcon, logColor, easeOutCubic, wrapText } from './draw-kit.js';
 import { stats, tideDistance } from '../world/survey.js';
 import { CORE_COUNT } from '../world/sector.js';
 
@@ -73,18 +73,41 @@ export function drawStatusPanel(ctx, survey, s, t, extra = {}) {
   ctx.fillText(`${survey.coresHeld.length}/${CORE_COUNT}`, x + 222 * s, gy);
 }
 
-/** Right-hand discovery log: newest first, with icons, day stamps and rewards. */
+/**
+ * Right-hand discovery log: newest first, with icons, day stamps and rewards.
+ * Long entries wrap onto a second line, so the panel (always `rows` single lines tall) shows fewer, complete entries.
+ */
 export function drawDiscoveryLog(ctx, survey, x, y, w, rows, s) {
-  const rowH = 24 * s;
+  const rowH = 24 * s, wrapH = 16 * s;
   const h = 40 * s + rowH * rows;
-  panel(ctx, x, y, w, h, { title: `DISCOVERY LOG  ·  ${survey.codexPlanets.length} worlds surveyed`, titleSize: 13 * s });
-  const entries = survey.log.slice(0, rows);
-  entries.forEach((e, i) => {
-    const ry = y + 46 * s + i * rowH;
+  const narrow = w < 360 * s;
+  const title = narrow ? `DISCOVERY LOG  ·  ${survey.codexPlanets.length} worlds` : `DISCOVERY LOG  ·  ${survey.codexPlanets.length} worlds surveyed`;
+  panel(ctx, x, y, w, h, { title, titleSize: 13 * s });
+  const maxLines = narrow ? 4 : 2;
+  let used = 0;
+  for (let i = 0; i < survey.log.length; i++) {
+    const e = survey.log[i];
+    const valueText = e.value ? `${e.value > 0 ? '+' : ''}${e.value}` : '';
+    setFont(ctx, 13 * s, 700, true);
+    const vw = valueText ? ctx.measureText(valueText).width + 8 * s : 0;
+    setFont(ctx, 13 * s, 600);
+    const textW = w - 70 * s - vw;
+    let lines = wrapText(ctx, e.text, textW);
+    if (lines.length > maxLines) lines = [...lines.slice(0, maxLines - 1), fitText(ctx, lines.slice(maxLines - 1).join(' '), textW)];
+    // No orphan like "I)" on the last line: carry the last word of the line above down with it.
+    const n = lines.length;
+    if (n >= 2 && lines[n - 1].length < 5 && lines[n - 2].includes(' ')) {
+      const cut = lines[n - 2].lastIndexOf(' ');
+      lines.splice(n - 2, 2, lines[n - 2].slice(0, cut), `${lines[n - 2].slice(cut + 1)} ${lines[n - 1]}`);
+    }
+    const entryH = rowH + (lines.length - 1) * wrapH;
+    if (used + entryH > rowH * rows + 1) break;
+    const ry = y + 46 * s + used;
+    used += entryH;
     const fresh = Math.max(0, 1 - e.age / 3);
     if (fresh > 0) {
       ctx.fillStyle = `rgba(255,196,107,${0.16 * fresh})`;
-      ctx.fillRect(x + 6 * s, ry - 5 * s, w - 12 * s, rowH - 2 * s);
+      ctx.fillRect(x + 6 * s, ry - 5 * s, w - 12 * s, entryH - 2 * s);
     }
     logIcon(ctx, e.kind, x + 18 * s, ry + 6 * s, 5.5 * s);
     setFont(ctx, 11 * s, 700, true);
@@ -92,9 +115,7 @@ export function drawDiscoveryLog(ctx, survey, x, y, w, rows, s) {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = UI.textDim;
     ctx.fillText(`D${Math.floor(e.day)}`, x + 30 * s, ry + 7 * s);
-    const valueText = e.value ? `${e.value > 0 ? '+' : ''}${e.value}` : '';
     setFont(ctx, 13 * s, 700, true);
-    const vw = valueText ? ctx.measureText(valueText).width + 8 * s : 0;
     if (valueText) {
       ctx.textAlign = 'right';
       ctx.fillStyle = e.value > 0 ? UI.amber : UI.textDim;
@@ -103,9 +124,9 @@ export function drawDiscoveryLog(ctx, survey, x, y, w, rows, s) {
     setFont(ctx, 13 * s, 600);
     ctx.textAlign = 'left';
     ctx.fillStyle = i === 0 ? logColor(e.kind) : UI.text;
-    ctx.fillText(fitText(ctx, e.text, w - 70 * s - vw), x + 62 * s, ry + 7 * s);
+    lines.forEach((line, k) => ctx.fillText(line, x + 62 * s, ry + 7 * s + k * wrapH));
     ctx.textBaseline = 'alphabetic';
-  });
+  }
 }
 
 /** Bottom-left key prompts; each entry is [key, action]. */

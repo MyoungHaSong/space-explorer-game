@@ -352,7 +352,7 @@ export function createChartMode(game, opts = {}) {
       ctx.textAlign = 'left';
       ctx.fillStyle = UI.text;
       ['Pick a star to see the fuel and days', 'a jump costs, and how close the', 'Tide will be when you arrive.', '', 'Teal wedges: Choir resonance.', 'Diamonds: Echo Cores located.', 'Gold lamps: Lamp Stations.'].forEach((l, i) => ctx.fillText(l, x + 14 * s, ty + i * 20 * s));
-      drawDiscoveryLog(ctx, survey, x, h - 14 * s - (40 + 24 * 5) * s, w, 5, s);
+      drawRouteLog(ctx, x, w, h, s);
       return;
     }
     const cls = STAR_CLASSES[target.cls];
@@ -387,7 +387,13 @@ export function createChartMode(game, opts = {}) {
     } else {
       line('You are here', `day ${Math.floor(survey.day)}`, UI.amber);
     }
-    drawDiscoveryLog(ctx, survey, x, h - 14 * s - (40 + 24 * 5) * s, w, 5, s);
+    drawRouteLog(ctx, x, w, h, s);
+  }
+
+  /** The discovery log at the foot of the route planner; tall enough for wrapped entries in the narrow column. */
+  function drawRouteLog(ctx, x, w, h, s) {
+    const rows = 7;
+    drawDiscoveryLog(ctx, survey, x, h - 14 * s - (40 + 24 * rows) * s, w, rows, s);
   }
 
   function drawLegend(ctx, w, h, s) {
