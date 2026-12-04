@@ -282,7 +282,8 @@ function paintPhotosphere(color, radiusPx) {
   const pctx = canvas.getContext('2d');
   const img = pctx.createImageData(size, size);
   const px4 = img.data;
-  const seed = color[0] * 7 + color[1] * 13 + color[2] * 17;
+  // Each star colour boils in its own pattern.
+  const seed = 7 * color[0] + 13 * color[1] + 17 * color[2];
   const centre = mixColor(color, [255, 250, 235], 0.5);
   const rim = mixColor(color, [170, 24, 0], 0.6);
   for (let py = 0; py < size; py++) {
