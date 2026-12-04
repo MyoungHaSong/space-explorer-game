@@ -173,6 +173,17 @@ export function drawPrompts(ctx, prompts, s, h) {
 
 /** Centered location title at the top of the screen. */
 export function drawLocationTitle(ctx, title, subtitle, w, s) {
+  // A soft dark pool under the title so it reads over a bright nebula or a lava field.
+  const pool = ctx.createRadialGradient(w / 2, 38 * s, 0, w / 2, 38 * s, 190 * s);
+  pool.addColorStop(0, 'rgba(4,6,16,0.55)');
+  pool.addColorStop(1, 'rgba(4,6,16,0)');
+  ctx.save();
+  ctx.fillStyle = pool;
+  ctx.translate(w / 2, 38 * s);
+  ctx.scale(1, 0.32);
+  ctx.translate(-w / 2, -38 * s);
+  ctx.fillRect(w / 2 - 190 * s, 38 * s - 190 * s, 380 * s, 380 * s);
+  ctx.restore();
   ctx.textAlign = 'center';
   setFont(ctx, 22 * s, 700);
   shadowText(ctx, title, w / 2, 34 * s, UI.text, 10);
