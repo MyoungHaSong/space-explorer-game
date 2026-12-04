@@ -100,6 +100,31 @@ export function stageScreenshot(game, shot, seed) {
       const want = [mode.camera.x + (game.w * 0.7 - game.w / 2) / z, mode.camera.y + (game.h * 0.52 - game.h / 2) / z];
       giant.angle = Math.atan2(want[1], want[0]);
     }
+    // Turn every other world along its orbit to the nearest spot that is in open frame: clear of the
+    // panels, the survey banner, the target and the giant. The camera eases from the staged midpoint
+    // toward the ship while the scan runs, so a spot must be clear for both.
+    const z = mode.camera.zoom;
+    const cams = [[mode.camera.x, mode.camera.y], [mode.ship.x, mode.ship.y]];
+    const screenAt = (p, a, [cx, cy]) => [(Math.cos(a) * p.orbit - cx) * z + game.w / 2, (Math.sin(a) * p.orbit - cy) * z + game.h / 2];
+    const taken = [target, giant].filter(Boolean).map((p) => [p, screenAt(p, p.angle, cams[1])]);
+    const clear = (p, a, margin, bottom) => cams.every((cam) => {
+      const [sx, sy] = screenAt(p, a, cam);
+      if (sx < 380 || sx > game.w - 240 || sy < 120 || sy > game.h - bottom) return false;
+      return taken.every(([q, [qx, qy]]) => Math.hypot(sx - qx, sy - qy) > (q.radius + p.radius) * z + margin);
+    });
+    const nearestClear = (p, margin, bottom) => {
+      for (let k = 0; k < 80; k++) {
+        const a = p.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.08;
+        if (clear(p, a, margin, bottom)) return a;
+      }
+      return null;
+    };
+    for (const p of star.planets) {
+      if (p === target || p === giant) continue;
+      // Roomy spot first, then a tighter one; a world with neither is left where its orbit has it.
+      p.angle = nearestClear(p, 120, 250) ?? nearestClear(p, 30, 200) ?? p.angle;
+      taken.push([p, screenAt(p, p.angle, cams[1])]);
+    }
     const scanned = star.planets.find((p) => p !== target && p.scanned);
     if (scanned) mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: scanned.features.map((f) => FEATURES[f].label).join(' · '), color: '#6ff7d8', t: 0.6, life: 60 };
     input.simulate('e', true);
@@ -162,6 +187,7 @@ export function stageScreenshot(game, shot, seed) {
     for (let i = 1; i < 4; i++) recoverCore(survey, i);
     survey.starId = survey.sector.gateId;
     survey.route.push(survey.sector.gateId);
+    survey.stats.jumps++;
     survey.ending = { kind: 'victory', title: 'THE CHOIR SINGS AGAIN', text: 'Four Echo Cores sounded the Gate. The Reach is charted.' };
     game.setMode('ending');
     return;

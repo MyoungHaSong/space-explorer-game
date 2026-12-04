@@ -8,7 +8,8 @@ import { UI, setFont, shadowText, panel, wrapText } from '../render/draw-kit.js'
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
 import { CHOIR_FRAGMENTS } from '../world/lore.js';
 import { fieldNote } from '../world/field-notes.js';
-import { CORE_COUNT } from '../world/sector.js';
+import { CORE_COUNT, tideFrontX } from '../world/sector.js';
+import { currentStar, tideDistance } from '../world/survey.js';
 
 export function createCodexMode(game, opts) {
   const survey = game.survey;
@@ -37,7 +38,8 @@ export function createCodexMode(game, opts) {
     shadowText(ctx, 'SURVEY CODEX', 24 * s, 44 * s, UI.amber, 10);
     setFont(ctx, 14 * s, 600);
     const st = survey.stats;
-    shadowText(ctx, `${survey.codexPlanets.length} worlds surveyed · ${st.samples} samples · ${st.jumps} jumps · ${survey.fragments.length} inscriptions · day ${Math.floor(survey.day)}`, 24 * s, 66 * s, UI.textDim);
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    shadowText(ctx, `${plural(survey.codexPlanets.length, 'world')} surveyed · ${plural(st.samples, 'sample')} · ${plural(st.jumps, 'jump')} · ${plural(survey.fragments.length, 'inscription')} · day ${Math.floor(survey.day)}`, 24 * s, 66 * s, UI.textDim);
 
     const gx = 24 * s, gy = 86 * s, gw = w * 0.64, cols = 3;
     const cw = (gw - (cols - 1) * 12 * s) / cols, ch = (h - gy - 50 * s - 24 * s) / 3;
@@ -67,7 +69,10 @@ export function createCodexMode(game, opts) {
     const located = survey.sector.cores.filter((c) => c.pinpointed && !c.found).length;
     ctx.fillText(`${survey.coresHeld.length}/${CORE_COUNT} aboard · ${located} located`, rx + 140 * s, gy + 63 * s);
 
-    const iy = gy + 102 * s;
+    const oy = gy + 102 * s;
+    drawOrders(ctx, survey, rx, oy, rw, s);
+
+    const iy = oy + ORDERS_H * s + 12 * s;
     panel(ctx, rx, iy, rw, h - iy - 50 * s, { title: 'CHOIR INSCRIPTIONS', titleSize: 13 * s, edge: UI.violet, titleColor: UI.violet });
     let y = iy + 50 * s;
     if (survey.fragments.length === 0) {
@@ -96,6 +101,51 @@ export function createCodexMode(game, opts) {
   };
 
   return mode;
+}
+
+const ORDERS_H = 176;
+
+/** The run's goal and how it is lost, with where the Moth stands on each: the three survey orders. */
+function drawOrders(ctx, survey, x, y, w, s) {
+  panel(ctx, x, y, w, ORDERS_H * s, { title: 'SURVEY ORDERS', titleSize: 13 * s });
+  const here = currentStar(survey);
+  const gate = survey.sector.stars[survey.sector.gateId];
+  const gateLy = Math.round(Math.hypot(gate.x - here.x, gate.y - here.y));
+  const gap = Math.round(tideDistance(survey));
+  const gain = Math.round(tideFrontX(survey.day + 1) - tideFrontX(survey.day));
+  const held = survey.coresHeld.length;
+  const orders = [
+    { mark: held >= CORE_COUNT, color: '#7fffe0', head: `Recover ${CORE_COUNT} Echo Cores`, state: `${held}/${CORE_COUNT}` },
+    { mark: survey.starId === gate.id, color: UI.violet, head: 'Sound them at the Choir Gate', state: `${gateLy} ly east` },
+    { mark: false, color: gap < 150 ? UI.danger : UI.tide, head: 'Stay ahead of the Pale Tide', state: `gap ${gap} ly` },
+  ];
+  let ly = y + 50 * s;
+  for (const o of orders) {
+    ctx.strokeStyle = o.color;
+    ctx.lineWidth = 1.5 * s;
+    ctx.strokeRect(x + 14 * s, ly - 11 * s, 11 * s, 11 * s);
+    if (o.mark) {
+      ctx.fillStyle = o.color;
+      ctx.fillRect(x + 16.5 * s, ly - 8.5 * s, 6 * s, 6 * s);
+    }
+    setFont(ctx, 14 * s, 700);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = UI.text;
+    ctx.fillText(o.head, x + 34 * s, ly);
+    setFont(ctx, 13 * s, 700, true);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = o.color;
+    ctx.fillText(o.state, x + w - 14 * s, ly);
+    ly += 26 * s;
+  }
+  ctx.textAlign = 'left';
+  setFont(ctx, 12 * s, 600);
+  ctx.fillStyle = UI.textDim;
+  const rules = `The Tide gains ${gain} ly a day and faster after. The survey ends if it reaches the Moth, the hull breaks, or the fuel runs dry far from any source.`;
+  for (const l of wrapText(ctx, rules, w - 28 * s).slice(0, 3)) {
+    ctx.fillText(l, x + 14 * s, ly);
+    ly += 16 * s;
+  }
 }
 
 const FEATURE_COLORS = { core: '#7fffe0', ruins: UI.violet, life: '#9dffcf', minerals: '#ffd38a', volatiles: '#9fd8ff', probe: '#ffb38a', storms: '#ff8a7a', vents: '#ff8a7a', deuterium: '#ffcf9a' };

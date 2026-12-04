@@ -129,17 +129,39 @@ export function drawDiscoveryLog(ctx, survey, x, y, w, rows, s) {
   }
 }
 
-/** Bottom-left key prompts; each entry is [key, action]. */
+/**
+ * Bottom-left key prompts; each entry is [key, action, hot]. An empty key marks a status line
+ * (a small beacon instead of a key cap); hot lights the key, or turns the beacon red.
+ */
 export function drawPrompts(ctx, prompts, s, h) {
   let y = h - 18 * s - prompts.length * 24 * s;
-  for (const [key, action, hot] of prompts) {
+  const keyWidth = (key) => {
     setFont(ctx, 13 * s, 700, true);
-    const kw = ctx.measureText(key).width + 14 * s;
-    panel(ctx, 16 * s, y, kw, 20 * s, { corner: 4, fill: hot ? 'rgba(255,196,107,0.3)' : 'rgba(10,14,34,0.8)', edge: hot ? UI.amber : UI.panelEdge });
-    ctx.fillStyle = hot ? '#fff' : UI.amber;
-    ctx.textAlign = 'center';
+    return key ? ctx.measureText(key).width + 14 * s : 12 * s;
+  };
+  // A faint backing plate keeps the list legible over asteroids and planet labels.
+  let plateW = 0;
+  for (const [key, action] of prompts) {
+    const kw = keyWidth(key);
+    setFont(ctx, 14 * s, 600);
+    plateW = Math.max(plateW, kw + 8 * s + ctx.measureText(action).width);
+  }
+  panel(ctx, 8 * s, y - 8 * s, plateW + 24 * s, prompts.length * 24 * s + 12 * s, { corner: 8, fill: 'rgba(6,9,24,0.55)', edge: 'rgba(255,196,107,0.16)' });
+  for (const [key, action, hot] of prompts) {
+    const kw = keyWidth(key);
     ctx.textBaseline = 'middle';
-    ctx.fillText(key, 16 * s + kw / 2, y + 10.5 * s);
+    if (key) {
+      panel(ctx, 16 * s, y, kw, 20 * s, { corner: 4, fill: hot ? 'rgba(255,196,107,0.3)' : 'rgba(10,14,34,0.8)', edge: hot ? UI.amber : UI.panelEdge });
+      setFont(ctx, 13 * s, 700, true);
+      ctx.fillStyle = hot ? '#fff' : UI.amber;
+      ctx.textAlign = 'center';
+      ctx.fillText(key, 16 * s + kw / 2, y + 10.5 * s);
+    } else {
+      ctx.fillStyle = hot ? UI.danger : UI.amber;
+      ctx.beginPath();
+      ctx.arc(16 * s + kw / 2, y + 10.5 * s, 4 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
     setFont(ctx, 14 * s, 600);
     ctx.textAlign = 'left';
     shadowText(ctx, action, 16 * s + kw + 8 * s, y + 10.5 * s, hot ? '#fff' : UI.text);

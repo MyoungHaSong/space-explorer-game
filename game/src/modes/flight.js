@@ -15,6 +15,8 @@ import { UI, rgba, setFont, shadowText, panel } from '../render/draw-kit.js';
 const THRUST = 130;
 const TURN = 3.4;
 const FUEL_BURN = 0.75;
+/** Thrust left on the reserve cells once the tank is dry, as a share of full thrust. */
+const RESERVE_THRUST = 0.3;
 const DAY_SECONDS = 40;
 
 export function planetPosition(p) {
@@ -217,8 +219,10 @@ export function createFlightMode(game, opts = {}) {
     }
     if (input.down('w', 'ArrowUp')) thrusting = true;
     if (input.down('s', 'ArrowDown')) retro = true;
-    const boost = input.down('Shift') ? 2 : 1;
-    if (survey.fuel <= 0) { thrusting = false; retro = false; }
+    // With the tank dry the reserve cells still give a weak push, so a pilot can always crawl to a
+    // gas giant, an ice world or a station in this system; only jumps need real fuel.
+    const dry = survey.fuel <= 0;
+    const boost = dry ? RESERVE_THRUST : input.down('Shift') ? 2 : 1;
 
     const [gx, gy] = gravityAt(ship.x, ship.y, list);
     ship.vx += gx * dt;
@@ -236,7 +240,7 @@ export function createFlightMode(game, opts = {}) {
     if (retro) {
       const sp = Math.hypot(ship.vx, ship.vy);
       if (sp > 1) {
-        const dec = Math.min(sp, THRUST * 0.8 * dt);
+        const dec = Math.min(sp, THRUST * 0.8 * (dry ? RESERVE_THRUST : 1) * dt);
         ship.vx -= (ship.vx / sp) * dec;
         ship.vy -= (ship.vy / sp) * dec;
         survey.fuel = Math.max(0, survey.fuel - FUEL_BURN * 0.8 * dt);
@@ -293,8 +297,10 @@ export function createFlightMode(game, opts = {}) {
       const rx = Math.cos(r.angle) * r.orbit, ry = Math.sin(r.angle) * r.orbit;
       if (Math.abs(rx - ship.x) < 30 && Math.abs(ry - ship.y) < 30 && dist(rx, ry, ship.x, ship.y) < r.size + 9) {
         const nx = (ship.x - rx), ny = (ship.y - ry), d = Math.hypot(nx, ny) || 1;
+        // A careful crawl through the belt only scrapes the paint; a fast pass dents the hull.
+        const impact = Math.hypot(ship.vx, ship.vy);
         ship.vx = (nx / d) * 60; ship.vy = (ny / d) * 60;
-        hurt(9, 'Struck debris in the belt');
+        hurt(Math.max(2, Math.min(9, impact * 0.06)), 'Struck debris in the belt');
         emitBurst(mode.particles, rx, ry, [200, 190, 170], 12, 80);
       }
     }
@@ -513,7 +519,9 @@ export function createFlightMode(game, opts = {}) {
   };
 
   function promptList() {
-    const list = [['W / LMB', 'thrust', false], ['A D', 'turn  ·  S brake  ·  Shift boost', false]];
+    const dry = survey.fuel <= 0;
+    const list = [['W / LMB', dry ? 'thrust (reserve cells, 30%)' : 'thrust', false], ['A D', 'turn  ·  S brake  ·  Shift boost', false]];
+    if (dry) list.unshift(['', 'Tank dry: crawl to a gas giant, an ice world or a Lamp Station', true]);
     const tgt = mode.scan.target;
     if (tgt) list.push(['E / RMB', `hold to scan ${tgt.body.name}`, mode.scan.active]);
     if (mode.near) list.push(['L', `${mode.near.verb} ${mode.near.b.body.name}${mode.near.ok ? '' : ' (too fast)'}`, mode.near.ok]);

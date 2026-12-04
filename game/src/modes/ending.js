@@ -92,29 +92,92 @@ export function createEndingMode(game) {
 
     // Route flown, on a small chart.
     const my = py + 318 * s, mh = Math.min(h - my - 80 * s, pw * SECTOR_H / SECTOR_W);
-    const k = mh / SECTOR_H, mw = SECTOR_W * k;
-    panel(ctx, px, my, mw, mh, {});
-    const front = tideFrontX(survey.day);
-    if (front > 0) {
-      ctx.fillStyle = 'rgba(233,226,255,0.25)';
-      ctx.fillRect(px, my, Math.min(mw, front * k), mh);
-    }
-    for (const star of survey.sector.stars) {
-      if (star.known < 1 && star.special !== 'gate') continue;
-      ctx.fillStyle = star.special === 'gate' ? '#7fffe0' : `rgba(${STAR_CLASSES[star.cls].color.join(',')},0.8)`;
-      ctx.fillRect(px + star.x * k - 1.5, my + star.y * k - 1.5, 3, 3);
-    }
-    ctx.strokeStyle = UI.amber;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    survey.route.forEach((id, i) => {
-      const star = survey.sector.stars[id];
-      if (i) ctx.lineTo(px + star.x * k, my + star.y * k); else ctx.moveTo(px + star.x * k, my + star.y * k);
-    });
-    ctx.stroke();
+    drawRouteMap(ctx, survey, px, my, mh, s, t);
 
     if (button(ctx, game.input, px, h - 66 * s, 260 * s, 44 * s, 'NEW SURVEY  (R)', { color: UI.teal })) restart();
   };
 
   return mode;
+}
+
+/** The whole Reach in miniature: the Tide's reach, every star (charted ones bright), the cores' worlds, the route flown and the Gate. */
+function drawRouteMap(ctx, survey, x, y, h, s, t) {
+  const k = h / SECTOR_H, w = SECTOR_W * k;
+  const { stars, cores, gateId } = survey.sector;
+  panel(ctx, x, y, w, h, { title: 'ROUTE FLOWN', titleSize: 12 * s });
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 1, y + 1, w - 2, h - 2);
+  ctx.clip();
+  const front = tideFrontX(survey.day);
+  if (front > 0) {
+    const fx = x + Math.min(w, front * k);
+    const g = ctx.createLinearGradient(x, 0, fx, 0);
+    g.addColorStop(0, 'rgba(233,226,255,0.32)');
+    g.addColorStop(1, 'rgba(233,226,255,0.12)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, fx - x, h);
+    ctx.strokeStyle = 'rgba(240,235,255,0.8)';
+    ctx.lineWidth = 1.5 * s;
+    ctx.beginPath();
+    for (let yy = 0; yy <= h; yy += 6 * s) ctx.lineTo(fx + Math.sin(yy * 0.08 + t * 2) * 3 * s, y + yy);
+    ctx.stroke();
+    setFont(ctx, 11 * s, 700);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = UI.tide;
+    if (fx - x > 90 * s) ctx.fillText('PALE TIDE', fx - 8 * s, y + h - 10 * s);
+  }
+  for (const star of stars) {
+    if (star.special === 'gate') continue;
+    const charted = star.known >= 1;
+    const c = STAR_CLASSES[star.cls].color;
+    ctx.fillStyle = `rgba(${c.join(',')},${charted ? 0.9 : 0.3})`;
+    ctx.beginPath();
+    ctx.arc(x + star.x * k, y + star.y * k, (charted ? 2.4 : 1.6) * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const core of cores) {
+    const star = stars[core.starId];
+    if (!core.found && !core.pinpointed) continue;
+    const cx = x + star.x * k, cy = y + star.y * k - 9 * s, r = 4.5 * s;
+    ctx.fillStyle = core.found ? '#7fffe0' : 'rgba(127,255,224,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r * 0.7, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r * 0.7, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const pts = survey.route.map((id) => [x + stars[id].x * k, y + stars[id].y * k]);
+  ctx.strokeStyle = 'rgba(255,196,107,0.3)';
+  ctx.lineWidth = 6 * s;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.stroke();
+  ctx.strokeStyle = UI.amber;
+  ctx.lineWidth = 2 * s;
+  ctx.stroke();
+  ctx.fillStyle = UI.amber;
+  for (const [px, py] of pts) {
+    ctx.beginPath();
+    ctx.arc(px, py, 3.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const gate = stars[gateId];
+  drawGate(ctx, x + gate.x * k, y + gate.y * k, 10 * s, t, survey.ending?.kind === 'victory');
+  setFont(ctx, 11 * s, 700);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#7fffe0';
+  ctx.fillText('CHOIR GATE', x + gate.x * k - 14 * s, y + gate.y * k + 4 * s);
+  const [sx, sy] = pts[0];
+  ctx.textAlign = 'left';
+  ctx.fillStyle = UI.amber;
+  ctx.fillText('LAUNCH', sx + 8 * s, sy - 8 * s);
+  setFont(ctx, 11 * s, 600);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = UI.textDim;
+  ctx.fillText(`${survey.route.length - 1} jumps · ${stars.filter((st) => st.known >= 1).length}/${stars.length} stars charted`, x + w - 10 * s, y + 20 * s);
+  ctx.restore();
 }

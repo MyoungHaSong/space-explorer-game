@@ -31,6 +31,53 @@ const state = () => page.evaluate(() => {
   return { mode: g.mode.name, day: s ? Math.floor(s.day) : 0, fuel: s ? Math.floor(s.fuel) : 0, hull: s ? Math.floor(s.hull) : 0, credits: s?.credits ?? 0, cores: s?.coresHeld.length ?? 0, jumps: s?.stats.jumps ?? 0, scans: s?.stats.scans ?? 0, ending: s?.ending?.kind ?? null };
 });
 
+/**
+ * One step of a goal-seeking pilot that flies with the keys a player has: picks the nearest unscanned
+ * world (or a landable world not yet visited, or the jump limit), steers its velocity toward it by
+ * turning and thrusting, holds E in scan range, brakes and presses L to land, M once past the limit.
+ */
+async function guidedFlightStep() {
+  const plan = await page.evaluate(() => {
+    const g = window.paleTide, m = g.mode, s = g.survey, sh = m.ship;
+    const at = (p) => [Math.cos(p.angle) * p.orbit, Math.sin(p.angle) * p.orbit];
+    const d2 = (p) => { const [x, y] = at(p); return Math.hypot(x - sh.x, y - sh.y); };
+    const near = (list) => list.sort((a, b) => d2(a) - d2(b))[0];
+    const unscanned = near(m.star.planets.filter((p) => !p.scanned));
+    const unvisited = near(m.star.planets.filter((p) => p.scanned && p.landable && p.sitesTaken.length === 0));
+    let goal, kind, body = null;
+    if (unscanned) { goal = at(unscanned); kind = 'scan'; body = unscanned; }
+    else if (unvisited && s.fuel > 15) { goal = at(unvisited); kind = 'land'; body = unvisited; }
+    else {
+      const out = Math.atan2(sh.y, sh.x);
+      goal = [Math.cos(out) * (m.star.wellRadius + 300), Math.sin(out) * (m.star.wellRadius + 300)];
+      kind = Math.hypot(sh.x, sh.y) > m.star.wellRadius + 40 ? 'jump' : 'leave';
+    }
+    const dx = goal[0] - sh.x, dy = goal[1] - sh.y, d = Math.hypot(dx, dy);
+    const stopAt = kind === 'scan' ? body.radius + 200 : kind === 'land' ? body.radius + 40 : 0;
+    const speed = Math.max(0, Math.min(170, (d - stopAt) * 0.45));
+    const dvx = (dx / (d || 1)) * speed - sh.vx, dvy = (dy / (d || 1)) * speed - sh.vy;
+    const want = Math.atan2(dvy, dvx);
+    const diff = ((want - sh.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    // Too fast toward the goal: the S retro-burn slows the Moth without turning it around.
+    const v = Math.hypot(sh.vx, sh.vy), dv = Math.hypot(dvx, dvy);
+    const slowing = v > 20 && (dvx * sh.vx + dvy * sh.vy) < -0.6 * v * dv;
+    return {
+      kind,
+      turn: Math.abs(diff) < 0.12 ? '' : diff > 0 ? 'd' : 'a',
+      thrust: !slowing && dv > 18 && Math.abs(diff) < 0.4,
+      scan: kind === 'scan' && !!m.scan.target && !m.scan.target.body.scanned,
+      land: !!m.near && m.near.ok && m.near.verb === 'Land on' && kind === 'land',
+      brake: slowing || (!!m.near && !m.near.ok && kind === 'land'),
+    };
+  });
+  if (plan.kind === 'jump') { await page.keyboard.press('m'); return; }
+  if (plan.land) { await page.keyboard.press('l'); return; }
+  const keys = [plan.turn, plan.thrust ? 'w' : '', plan.brake ? 's' : '', plan.scan ? 'e' : ''].filter(Boolean);
+  for (const k of keys) await page.keyboard.down(k);
+  await page.waitForTimeout(plan.scan ? 600 : 140);
+  for (const k of keys) await page.keyboard.up(k);
+}
+
 const visited = new Set();
 const t0 = Date.now();
 let step = 0;
@@ -40,8 +87,10 @@ while (Date.now() - t0 < seconds * 1000) {
   if (step % 10 === 0) console.log(`${Math.round((Date.now() - t0) / 1000)}s`, JSON.stringify(st));
   step++;
   const r = Math.random();
-  if (st.mode === 'flight') {
-    if (r < 0.15) {
+  if (st.mode === 'flight' && r < 0.8) {
+    await guidedFlightStep();
+  } else if (st.mode === 'flight') {
+    if (r < 0.83) {
       // Steer toward the nearest unscanned world with the mouse, then scan it.
       const pt = await page.evaluate(() => {
         const m = window.paleTide.mode;
@@ -142,6 +191,11 @@ while (Date.now() - t0 < seconds * 1000) {
   await page.waitForTimeout(100);
 }
 console.log('final', JSON.stringify(await state()));
+console.log('damage log (this survey):', JSON.stringify(await page.evaluate(() => {
+  const counts = {};
+  for (const e of window.paleTide.survey?.log ?? []) if (e.kind === 'danger') counts[e.text.replace(/ [A-Z][\w' -]+$/, '')] = (counts[e.text.replace(/ [A-Z][\w' -]+$/, '')] ?? 0) + 1;
+  return counts;
+})));
 console.log('modes visited:', [...visited].join(', '));
 await browser.close();
 server.close();
