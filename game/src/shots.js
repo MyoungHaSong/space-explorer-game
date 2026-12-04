@@ -137,7 +137,15 @@ export function stageScreenshot(game, shot, seed) {
       taken.push([p, screenAt(p, p.angle, cams[1])]);
     }
     const scanned = star.planets.find((p) => p !== target && p.scanned);
-    if (scanned) mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: scanned.features.map((f) => FEATURES[f].label).join(' · '), color: '#6ff7d8', t: 0.6, life: 60 };
+    if (scanned) {
+      mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: scanned.features.map((f) => FEATURES[f].label).join(' · '), color: '#6ff7d8', t: 0.6, life: 60 };
+      // The banner's survey is the newest line in the log, as it is when a scan completes in play.
+      const entry = survey.log.find((e) => e.text.startsWith(`Surveyed ${scanned.name}:`));
+      if (entry) {
+        survey.log = [entry, ...survey.log.filter((e) => e !== entry)];
+        entry.day = survey.day;
+      }
+    }
     input.simulate('e', true);
     input.simulate('w', true);
     return;
