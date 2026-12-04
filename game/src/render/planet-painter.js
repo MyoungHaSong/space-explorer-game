@@ -117,14 +117,29 @@ function surfaceColor(planet, x, y, z) {
       return c;
     }
     case 'ice': {
-      const crack = Math.abs(fbm3(s + 4, x * 5, y * 5, z * 5, 3) - 0.5);
-      let c = ramp(pal, 0.55 + n * 0.45);
-      if (crack < 0.03) c = mixColor(c, [60, 120, 200], 0.7);
+      // A smooth shell of old ice crossed by long rust-stained lineae and a few blue rifts.
+      let c = ramp(pal, 0.42 + n * 0.5);
+      const shelf = fbm3(s + 12, x * 1.4, y * 1.4, z * 1.4, 3);
+      if (shelf < 0.48) c = mixColor(c, [118, 160, 200], Math.min(0.7, (0.48 - shelf) * 3.5));
+      const linea = Math.abs(fbm3(s + 4, x * 2.2, y * 2.2, z * 2.2, 2) - 0.5);
+      if (linea < 0.03) c = mixColor(c, [150, 86, 66], 0.7 * (1 - linea / 0.03));
+      const rift = Math.abs(fbm3(s + 8, x * 3.4, y * 3.4, z * 3.4, 2) - 0.5);
+      if (rift < 0.016) c = mixColor(c, [56, 110, 190], 0.65 * (1 - rift / 0.016));
       return c;
     }
     case 'toxic': {
-      const band = 0.5 + 0.5 * Math.sin(y * 7 + n * 5);
-      return ramp(pal, band * 0.6 + n * 0.4);
+      // Acid cloud decks: bands sheared by turbulence, darker lanes between, one storm eye.
+      const shear = fbm3(s + 6, x * 2.5, y * 6, z * 2.5, 4);
+      const band = 0.5 + 0.5 * Math.sin(y * 9 + shear * 7);
+      let c = ramp(pal, 0.25 + band * 0.55 + (n - 0.5) * 0.3);
+      if (band < 0.18) c = mixColor(c, [40, 52, 18], (0.18 - band) * 2.6);
+      const ex = x + 0.3, ey = y - 0.28;
+      const eye = Math.hypot(ex, ey * 1.4);
+      if (eye < 0.2 && z > 0) {
+        const swirl = 0.5 + 0.5 * Math.sin(Math.atan2(ey, ex) * 3 + eye * 40);
+        c = mixColor(c, swirl > 0.5 ? [236, 255, 150] : [70, 90, 26], (1 - eye / 0.2) * 0.55);
+      }
+      return c;
     }
     case 'desert': {
       const dune = 0.5 + 0.5 * Math.sin((x + y * 0.4) * 22 + n * 9);
