@@ -3,6 +3,7 @@
 
 import { createRng, hashSeed, clamp, dist } from '../core/random.js';
 import { STAR_CLASSES, senseAround } from '../world/sector.js';
+import { drawBeltRock } from '../render/belt-art.js';
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
 import { stats, currentStar, completeScan, addLog, passDays, checkEndings, declareVictory, nextObjective } from '../world/survey.js';
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
@@ -37,7 +38,7 @@ function makeBelt(star) {
   const rocks = [];
   for (let i = 0; i < star.belt.count; i++) {
     const orbit = star.belt.radius + rng.range(-star.belt.width, star.belt.width);
-    rocks.push({ orbit, angle: rng.range(0, Math.PI * 2), size: rng.range(5, 14), speed: 7 / Math.pow(orbit, 1.1), spin: rng.range(0, 6), sides: rng.int(5, 8) });
+    rocks.push({ orbit, angle: rng.range(0, Math.PI * 2), size: rng.range(5, 14), speed: 7 / Math.pow(orbit, 1.1), spin: rng.range(0, 6), sides: rng.int(5, 8), seedShape: i * 7.31 + (star.seed % 97) });
   }
   return rocks;
 }
@@ -496,18 +497,7 @@ export function createFlightMode(game, opts = {}) {
     for (const r of mode.belt) {
       const [sx, sy] = mode.toScreen(Math.cos(r.angle) * r.orbit, Math.sin(r.angle) * r.orbit);
       if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
-      ctx.fillStyle = '#6b6370';
-      ctx.strokeStyle = '#a49a94';
-      ctx.beginPath();
-      for (let i = 0; i < r.sides; i++) {
-        const a = r.spin + (i / r.sides) * Math.PI * 2;
-        const rad = r.size * z * (0.75 + ((i * 7) % 3) * 0.15);
-        if (i === 0) ctx.moveTo(sx + Math.cos(a) * rad, sy + Math.sin(a) * rad);
-        else ctx.lineTo(sx + Math.cos(a) * rad, sy + Math.sin(a) * rad);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      drawBeltRock(ctx, r, sx, sy, r.size * z, r.angle + Math.PI);
     }
 
     for (const b of list) {
