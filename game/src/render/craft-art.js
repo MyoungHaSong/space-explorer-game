@@ -11,6 +11,14 @@ function wing(ctx, sign) {
   ctx.closePath();
 }
 
+function hindWing(ctx, sign) {
+  ctx.beginPath();
+  ctx.moveTo(-6, 3 * sign);
+  ctx.bezierCurveTo(-10, 12 * sign, -20, 17 * sign, -25, 12 * sign);
+  ctx.bezierCurveTo(-27, 8 * sign, -20, 5 * sign, -13, 3 * sign);
+  ctx.closePath();
+}
+
 /** The Moth, pointing along +x. `thrust` 0..1 scales the plume; `scan` 0..1 brightens the lantern. */
 export function drawMoth(ctx, x, y, angle, scale, t, thrust = 0, scan = 0) {
   ctx.save();
@@ -45,6 +53,39 @@ export function drawMoth(ctx, x, y, angle, scale, t, thrust = 0, scan = 0) {
     }
   }
 
+  // Hind vanes: rounded lobes tucked under the forewings, dusk-violet with a teal fringe.
+  for (const sign of [-1, 1]) {
+    hindWing(ctx, sign);
+    const hg2 = ctx.createRadialGradient(-10, 4 * sign, 1, -14, 10 * sign, 14);
+    hg2.addColorStop(0, '#2c2848');
+    hg2.addColorStop(1, '#58407a');
+    ctx.fillStyle = hg2;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(111,247,216,0.55)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+
+  // Feathered antennae ahead of the lantern prow.
+  ctx.strokeStyle = '#efe0bf';
+  ctx.lineWidth = 0.9;
+  for (const sign of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(11, 2 * sign);
+    ctx.quadraticCurveTo(18, 3 * sign, 23, 9 * sign);
+    ctx.stroke();
+    ctx.lineWidth = 0.55;
+    ctx.beginPath();
+    for (let k = 1; k <= 4; k++) {
+      const u = k / 5;
+      const px = 11 + (23 - 11) * u, py = (2 + 7 * u * u) * sign;
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - 2.2, py + 1.8 * sign);
+    }
+    ctx.stroke();
+    ctx.lineWidth = 0.9;
+  }
+
   for (const sign of [-1, 1]) {
     wing(ctx, sign);
     const wg = ctx.createLinearGradient(0, 0, -14, 20 * sign);
@@ -61,6 +102,17 @@ export function drawMoth(ctx, x, y, angle, scale, t, thrust = 0, scan = 0) {
     ctx.moveTo(0, 4 * sign); ctx.lineTo(-15, 19 * sign);
     ctx.moveTo(-4, 4 * sign); ctx.lineTo(-17, 13 * sign);
     ctx.stroke();
+    // A pale wavy band across the vane, as on a moth's forewing.
+    ctx.save();
+    wing(ctx, sign);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(240,220,190,0.5)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-1, 6 * sign);
+    ctx.bezierCurveTo(-6, 10 * sign, -3, 15 * sign, -8, 21 * sign);
+    ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = '#ffc46b';
     ctx.beginPath();
     ctx.arc(-11, 13 * sign, 3.1, 0, Math.PI * 2);

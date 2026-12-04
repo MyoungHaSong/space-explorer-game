@@ -724,6 +724,26 @@ export function createFlightMode(game, opts = {}) {
       ctx.lineTo(len, tr * 0.95);
       ctx.closePath();
       ctx.fill();
+      // A soft halo wider than the beam and a bright ray down its middle, so it reads as light.
+      const halo = ctx.createLinearGradient(0, 0, len, 0);
+      halo.addColorStop(0, 'rgba(111,247,216,0.22)');
+      halo.addColorStop(1, 'rgba(111,247,216,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(len, -tr * 1.35);
+      ctx.lineTo(len, tr * 1.35);
+      ctx.closePath();
+      ctx.fill();
+      const ray = ctx.createLinearGradient(0, 0, len, 0);
+      ray.addColorStop(0, 'rgba(235,255,250,0.9)');
+      ray.addColorStop(1, 'rgba(235,255,250,0.1)');
+      ctx.strokeStyle = ray;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(len - tr * 0.6, 0);
+      ctx.stroke();
       ctx.strokeStyle = 'rgba(200,255,240,0.6)';
       ctx.lineWidth = 1.2;
       for (let k = 0; k < 3; k++) {
