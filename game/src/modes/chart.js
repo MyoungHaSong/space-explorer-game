@@ -3,6 +3,7 @@
 
 import { fbm2, dist } from '../core/random.js';
 import { STAR_CLASSES, SECTOR_W, SECTOR_H, tideFrontX, inMurk } from '../world/sector.js';
+import { depthPay } from '../world/planets.js';
 import { stats, currentStar, jumpBlocker, jumpPreview, performJump, checkEndings } from '../world/survey.js';
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
 import { drawStatusPanel, drawDiscoveryLog, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
@@ -474,6 +475,11 @@ export function createChartMode(game, opts = {}) {
     if (target.visited || target.known >= 1) {
       line('Worlds', target.visited ? `${target.planets.length} (${target.planets.filter((p) => p.scanned).length} surveyed)` : `${target.planets.length} sensed`);
       line('Lamp Station', target.outpost ? 'yes: fuel, repair' : 'none', target.outpost ? UI.amber : UI.textDim);
+    }
+    if (!target.special && target !== currentStar(survey)) {
+      // Scans pay more the deeper the star lies: the reason to push east past the safe stars.
+      const pay = depthPay(target), herePay = depthPay(currentStar(survey));
+      line('Scan pay', `×${pay.toFixed(2)} (here ×${herePay.toFixed(2)})`, pay > herePay ? UI.amber : UI.textDim);
     }
     if (target.coreIndex !== undefined && sector.cores[target.coreIndex].pinpointed) line('Echo Core', sector.cores[target.coreIndex].found ? 'recovered' : 'HERE', '#7fffe0');
     if (inMurk(sector, target.x, target.y)) line('Dust murk', '+35% fuel', '#e0b48c');

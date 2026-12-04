@@ -133,10 +133,14 @@ export function plantEchoCore(star, coreIndex) {
   return target;
 }
 
+/** How much more a star's scans pay than those at the Tide's edge: deeper into the Reach pays more. */
+export function depthPay(star) {
+  return 1 + star.x / 1600;
+}
+
 /** Survey value of a planet's first scan, rising with the distance from the Tide's edge. */
 export function scanValue(planet, star) {
   const base = PLANET_KINDS[planet.kind].value;
   const extra = planet.features.reduce((s, f) => s + FEATURES[f].value, 0);
-  const far = 1 + star.x / 1600;
-  return Math.round((base + extra * 0.6) * far);
+  return Math.round((base + extra * 0.6) * depthPay(star));
 }
