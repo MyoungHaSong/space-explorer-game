@@ -105,7 +105,9 @@ export function nextObjective(survey, landedOn = null) {
   if (marked.length) {
     const cs = marked[0];
     if (cs.id === here.id) return { text: 'An Echo Core lies in this system: scan its worlds', urgent: false };
-    return { text: `Echo Core at ${cs.name} (${Math.round(dist(here.x, here.y, cs.x, cs.y))} ly): plot a course on the chart`, urgent: false };
+    const far = dist(here.x, here.y, cs.x, cs.y);
+    const how = far > stats(survey).jumpRange ? `about ${Math.ceil(far / stats(survey).jumpRange)} jumps: chain stars toward it on the chart` : 'in drive range: jump there from the chart';
+    return { text: `Echo Core at ${cs.name}, ${Math.round(far)} ly away (${how})`, urgent: false };
   }
   return { text: 'Find Choir ruins or buy a rumour to locate a core', urgent: false };
 }

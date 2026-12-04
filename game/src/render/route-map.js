@@ -79,10 +79,17 @@ export function drawRouteMap(ctx, survey, x, y, w, h, s, t, title) {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#7fffe0';
   ctx.fillText('CHOIR GATE', ox + gate.x * k - 14 * s, oy + gate.y * k + 4 * s);
+  // Labels sit under their dots with a dark rim, so the route line never runs through them.
+  const label = (text, lx, ly, align) => {
+    ctx.textAlign = align;
+    ctx.lineWidth = 3 * s;
+    ctx.strokeStyle = 'rgba(6,10,24,0.9)';
+    ctx.strokeText(text, lx, ly);
+    ctx.fillStyle = UI.amber;
+    ctx.fillText(text, lx, ly);
+  };
   const [sx, sy] = pts[0];
-  ctx.textAlign = 'left';
-  ctx.fillStyle = UI.amber;
-  ctx.fillText('LAUNCH', sx + 8 * s, sy - 8 * s);
+  label('LAUNCH', sx, sy + 16 * s, 'center');
   if (!survey.ending && pts.length > 1) {
     // Mid-survey: where the Moth stands now, with a pulsing ring.
     const [mx, my] = pts[pts.length - 1];
@@ -91,7 +98,7 @@ export function drawRouteMap(ctx, survey, x, y, w, h, s, t, title) {
     ctx.beginPath();
     ctx.arc(mx, my, 8 * s, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillText('MOTH', mx + 11 * s, my + 4 * s);
+    label('MOTH', mx + 11 * s, my + 4 * s, 'left');
   }
   setFont(ctx, 11 * s, 600);
   ctx.textAlign = 'right';

@@ -4,9 +4,9 @@
 import { fbm2, dist } from '../core/random.js';
 import { STAR_CLASSES, SECTOR_W, SECTOR_H, tideFrontX, inMurk } from '../world/sector.js';
 import { depthPay } from '../world/planets.js';
-import { stats, currentStar, jumpBlocker, jumpPreview, performJump, checkEndings } from '../world/survey.js';
+import { stats, currentStar, jumpBlocker, jumpPreview, performJump, checkEndings, nextObjective } from '../world/survey.js';
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
-import { drawStatusPanel, drawDiscoveryLog, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
+import { drawStatusPanel, drawDiscoveryLog, drawObjective, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
 import { UI, rgba, mixColor, setFont, shadowText, panel, button } from '../render/draw-kit.js';
 
 export function createChartMode(game, opts = {}) {
@@ -434,6 +434,7 @@ export function createChartMode(game, opts = {}) {
     shadowText(ctx, `STAR CHART · ${sector.name.toUpperCase()}`, 334 * s, 40 * s, UI.amber, 10);
     setFont(ctx, 13 * s, 600);
     shadowText(ctx, 'Click a star to plot · Enter or J to jump · M to return', 334 * s, 60 * s, UI.textDim);
+    drawObjective(ctx, nextObjective(survey), w - 444 * s, 22 * s, 430 * s, s, mode.time);
     drawLegend(ctx, w, h, s);
     drawToast(ctx, mode.toast, w, h, s);
   };
