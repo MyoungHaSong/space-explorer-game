@@ -51,6 +51,12 @@ function islandColor(hgt) {
   return mixColor([46, 104, 68], [150, 146, 120], clamp((t - 0.55) / 0.45, 0, 1));
 }
 
+/** Acid lakes: pale sulphur shallows, deep green-lime water, flecks of foam drifting on top. */
+function acidColor(hgt, foam) {
+  const c = mixColor([222, 236, 120], [70, 150, 40], clamp((0.36 - hgt) / 0.06, 0, 1));
+  return mixColor(c, [244, 255, 200], clamp((foam - 0.6) * 6, 0, 0.45));
+}
+
 function buildTerrain(planet) {
   const kind = planet.kind;
   const pal = PLANET_KINDS[kind].palette;
@@ -84,7 +90,8 @@ function buildTerrain(planet) {
       else if (kind === 'lava') depth = (0.028 - Math.abs(fbm2(seed + 9, x / 300, y / 300, 3) - 0.5)) / 0.006;
       else if (kind === 'toxic') depth = (0.36 - hgt) / 0.012;
       else if (kind === 'ice') depth = (0.012 - Math.abs(fbm2(seed + 4, x / 220, y / 220, 3) - 0.5)) / 0.004;
-      soft[i] = clamp(depth + 0.5, 0, 1);
+      // Ice rifts are narrow: their soft edge is spread wider so they read as blue chasms, not pixel lines.
+      soft[i] = clamp((kind === 'ice' ? depth * 0.3 : depth) + 0.5, 0, 1);
       if (kind === 'lava') heat[i] = clamp(depth / 4, 0, 1);
       if (depth > 0) hazard[i] = kind === 'ocean' ? WATER : BURN;
     }
@@ -108,7 +115,8 @@ function buildTerrain(planet) {
       const moss = kind === 'verdant' ? clamp((fbm2(seed + 7, gx / 18, gy / 18, 2) - 0.6) * 10, 0, 1) : 0;
       if (soft[i] > 0) {
         const hc = kind === 'ocean' ? mixColor([10, 34, 86], [46, 172, 186], clamp((hgt - 0.3) / 0.16, 0, 1) ** 2)
-          : kind === 'lava' ? moltenColor(heat[i], fbm2(seed + 21, gx / 14, gy / 14, 3)) : kind === 'toxic' ? [190, 230, 60] : [40, 80, 150];
+          : kind === 'lava' ? moltenColor(heat[i], fbm2(seed + 21, gx / 14, gy / 14, 3)) : kind === 'toxic' ? acidColor(hgt, fbm2(seed + 13, gx / 7, gy / 7, 2))
+          : kind === 'ice' ? mixColor([120, 196, 236], [10, 30, 84], soft[i]) : [40, 80, 150];
         c = mixColor(mixColor(c, [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], Math.min(1, soft[i] * 2)), hc, soft[i]);
       } else if (moss > 0) c = mixColor(c, [150, 255, 205], moss * 0.72);
       else if (kind === 'lava') c = mixColor(c, [255, 90, 30], clamp(0.06 - Math.abs(fbm2(seed + 9, gx * RES / 300, gy * RES / 300, 3) - 0.5), 0, 0.06) * 8);
