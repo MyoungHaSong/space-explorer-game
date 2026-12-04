@@ -175,11 +175,22 @@ export function drawPlanet(ctx, planet, x, y, r, lightAngle, opts = {}) {
     ctx.arc(x, y, r + 0.5, 0, Math.PI * 2);
     ctx.fill();
     if (def.atmo) {
-      ctx.strokeStyle = rgba(def.atmo, 0.5);
-      ctx.lineWidth = Math.max(1, r * 0.05);
-      ctx.beginPath();
-      ctx.arc(x, y, r, lightAngle - 1.1, lightAngle + 1.1);
-      ctx.stroke();
+      // Sunlit limb: brightest facing the star, fading out toward the terminator.
+      const limb = ctx.createConicGradient(lightAngle - Math.PI, x, y);
+      limb.addColorStop(0, rgba(def.atmo, 0));
+      limb.addColorStop(0.32, rgba(def.atmo, 0));
+      limb.addColorStop(0.5, rgba(def.atmo, 0.55));
+      limb.addColorStop(0.68, rgba(def.atmo, 0));
+      limb.addColorStop(1, rgba(def.atmo, 0));
+      ctx.strokeStyle = limb;
+      for (const [wk, a] of [[0.07, 0.3], [0.035, 0.6], [0.015, 1]]) {
+        ctx.globalAlpha = a;
+        ctx.lineWidth = Math.max(1, r * wk);
+        ctx.beginPath();
+        ctx.arc(x, y, r - r * wk * 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     }
   }
   if (planet.rings) drawRingHalf(ctx, planet, x, y, r, true);
