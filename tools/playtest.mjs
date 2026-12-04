@@ -28,7 +28,14 @@ await page.keyboard.press('Enter');
 const state = () => page.evaluate(() => {
   const g = window.paleTide;
   const s = g.survey;
-  return { mode: g.mode.name, day: s ? Math.floor(s.day) : 0, fuel: s ? Math.floor(s.fuel) : 0, hull: s ? Math.floor(s.hull) : 0, credits: s?.credits ?? 0, cores: s?.coresHeld.length ?? 0, jumps: s?.stats.jumps ?? 0, scans: s?.stats.scans ?? 0, ending: s?.ending?.kind ?? null };
+  return { mode: g.mode.name, day: s ? Math.floor(s.day) : 0, fuel: s ? Math.floor(s.fuel) : 0, hull: s ? Math.floor(s.hull) : 0, credits: s?.credits ?? 0, cores: s?.coresHeld.length ?? 0, jumps: s?.stats.jumps ?? 0, scans: s?.stats.scans ?? 0, ending: s?.ending?.kind ?? null, ...roverState(g.mode) };
+  // On the ground: which world, air left, sites still open and how far the nearest one is.
+  function roverState(m) {
+    if (m.name !== 'surface') return {};
+    const r = m.rover;
+    const open = m.sites.filter((x) => !m.planet.sitesTaken.includes(x.id)).map((x) => Math.round(Math.hypot(x.x - r.x, x.y - r.y)));
+    return { world: m.planet.name, o2: Math.round(m.o2), open: open.length, nearest: open.length ? Math.min(...open) : null, speed: Math.round(r.speed) };
+  }
 });
 
 /**
@@ -123,7 +130,6 @@ while (Date.now() - t0 < seconds * 1000) {
       await page.keyboard.down('s');
       await page.waitForTimeout(600);
       await page.keyboard.up('s');
-      await page.keyboard.press('l');
     } else if (r < 0.62) {
       await page.keyboard.down('w');
       await page.keyboard.down(r < 0.56 ? 'a' : 'd');
@@ -173,20 +179,30 @@ while (Date.now() - t0 < seconds * 1000) {
       await page.keyboard.up('w');
     }
   } else if (st.mode === 'surface') {
-    const pt = await page.evaluate(() => {
-      const m = window.paleTide.mode;
-      const site = m.sites.find((x) => !m.planet.sitesTaken.includes(x.id));
-      const goal = site ?? m.lander;
-      return { p: m.toScreen(goal.x, goal.y), home: !site };
+    // Rover driver with the keys a player has: nearest open site while the air lasts, then the lander.
+    const plan = await page.evaluate(() => {
+      const m = window.paleTide.mode, r = m.rover;
+      const d = (p) => Math.hypot(p.x - r.x, p.y - r.y);
+      const open = m.sites.filter((x) => !m.planet.sitesTaken.includes(x.id)).sort((a, b) => d(a) - d(b));
+      const home = d(m.lander);
+      // Head back once the air left would only just cover the drive home (150 m/s, plus slack).
+      const goal = open.length && m.o2 > home / 110 + 6 ? open[0] : m.lander;
+      const diff = ((Math.atan2(goal.y - r.y, goal.x - r.x) - r.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const dist = d(goal);
+      // Close in with short pulses so the rover stops inside the 46 m survey ring instead of coasting past it.
+      return { atGoal: dist < 36 && Math.abs(r.speed) < 40, home: goal === m.lander, turn: Math.abs(diff) < 0.15 ? '' : diff > 0 ? 'd' : 'a', go: Math.abs(diff) < 1.1 && dist > 30, pulse: dist < 160 ? 60 : 160 };
     });
-    await page.mouse.move(pt.p[0], pt.p[1]);
-    await page.mouse.down();
-    await page.waitForTimeout(900);
-    await page.mouse.up();
-    await page.keyboard.down('e');
-    await page.waitForTimeout(1300);
-    await page.keyboard.up('e');
-    if (pt.home || Math.random() < 0.1) await page.keyboard.press('l');
+    if (plan.atGoal && plan.home) await page.keyboard.press('l');
+    else if (plan.atGoal) {
+      await page.keyboard.down('e');
+      await page.waitForTimeout(1300);
+      await page.keyboard.up('e');
+    } else {
+      const keys = [plan.turn, plan.go ? 'w' : ''].filter(Boolean);
+      for (const k of keys) await page.keyboard.down(k);
+      await page.waitForTimeout(plan.pulse);
+      for (const k of keys) await page.keyboard.up(k);
+    }
   } else if (st.mode === 'outpost') {
     for (const [x, y] of [[700, 160], [1000, 160], [1100, 240], [1100, 290]]) await page.mouse.click(x, y);
     await page.keyboard.press('Escape');
