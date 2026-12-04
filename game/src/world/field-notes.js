@@ -72,6 +72,20 @@ const OPENINGS = {
   ],
 };
 
+/** Openings for dune and rock worlds, matched to the landmark trait the scan shows from orbit. */
+const TRAIT_OPENINGS = {
+  desert: {
+    caps: ['Dunes run up to white frost caps at both poles.', 'Amber sand seas between two caps of frost.', 'Copper dunes below polar frost that never melts.'],
+    basalt: ['Black basalt plains break the amber dune seas.', 'Dunes drift over dark lava plains older than the Reach.', 'Salt-white dunes ringed by black volcanic flats.'],
+    canyons: ['A canyon system cuts the dune seas in two.', 'Wind-carved dunes spill into deep red canyons.', 'Sandstone gorges where rivers ran an age ago.'],
+  },
+  rocky: {
+    caps: ['Cratered grey plains under thin frost caps.', 'A dead stone world, frosted white at the poles.', 'Old craters, and frost that gathers at the poles.'],
+    basalt: ['Dark basalt seas flood its oldest craters.', 'Grey highlands and black basalt lowlands.', 'Basalt mesas over plains of old dark lava.'],
+    canyons: ['A rift valley splits the cratered crust.', 'Shattered regolith and canyons deep in shadow.', 'A cold cinder scored by one enormous rift.'],
+  },
+};
+
 const NOTES = {
   minerals: [
     'Ore glints in the scans; samples would sell well at a Lamp Station.',
@@ -131,7 +145,7 @@ function orbitDetail(planet, rng) {
 /** The officer's note on a world: an opening line plus its most telling feature or its orbit. */
 export function fieldNote(planet) {
   const rng = createRng(hashSeed(planet.seed, 31));
-  const kinds = OPENINGS[planet.kind];
+  const kinds = planet.trait ? TRAIT_OPENINGS[planet.kind][planet.trait] : OPENINGS[planet.kind];
   // Offset by the world's place in its system so neighbouring siblings never share an opening or a note.
   const opening = kinds[(rng.int(0, kinds.length - 1) + planet.index) % kinds.length];
   const lead = planet.features.find((f) => f === 'core') ?? planet.features.find((f) => f === 'ruins') ?? planet.features[0];

@@ -51,8 +51,12 @@ function pickKind(rng, orbitIndex, starClass) {
   ]);
 }
 
+/** Dune and rock worlds carry one landmark trait seen from orbit, so worlds of a kind are not twins. */
+const DRY_TRAITS = ['caps', 'basalt', 'canyons'];
+
 function makePlanet(rng, star, index, orbit) {
   const kind = pickKind(rng, index, star.cls);
+  const seed = hashSeed(star.seed, index, 77);
   const def = PLANET_KINDS[kind];
   const radius = kind === 'gas' ? rng.range(120, 175) : rng.range(42, 78);
   const featureCount = kind === 'gas' ? 1 : rng.int(1, 3);
@@ -75,7 +79,8 @@ function makePlanet(rng, star, index, orbit) {
     rings: kind === 'gas' ? rng.chance(0.55) : rng.chance(0.08),
     tilt: rng.range(-0.5, 0.5),
     hue: rng.range(-18, 18),
-    seed: hashSeed(star.seed, index, 77),
+    seed,
+    trait: kind === 'desert' || kind === 'rocky' ? DRY_TRAITS[(seed >>> 5) % 3] : null,
     features,
     landable: def.landable,
     skimReserve: kind === 'gas' ? rng.range(60, 110) : 0,
