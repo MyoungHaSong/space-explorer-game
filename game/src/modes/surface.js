@@ -34,6 +34,8 @@ function buildTerrain(planet) {
   const gw = WORLD_W / RES, gh = WORLD_H / RES;
   const height = new Float32Array(gw * gh);
   const hazard = new Uint8Array(gw * gh);
+  // How deep into a hazard each cell is (0 = safe ground, 1 = fully inside), so its edge is painted soft.
+  const soft = new Float32Array(gw * gh);
   const rng = createRng(hashSeed(planet.seed, 5));
   const craters = [];
   const craterCount = kind === 'rocky' ? 26 : kind === 'ocean' || kind === 'verdant' ? 4 : 12;
@@ -51,10 +53,13 @@ function buildTerrain(planet) {
       }
       const i = gy * gw + gx;
       height[i] = hgt;
-      if (kind === 'ocean' && hgt < 0.46) hazard[i] = WATER;
-      else if (kind === 'lava' && Math.abs(fbm2(seed + 9, x / 300, y / 300, 3) - 0.5) < 0.028) hazard[i] = BURN;
-      else if (kind === 'toxic' && hgt < 0.36) hazard[i] = BURN;
-      else if (kind === 'ice' && Math.abs(fbm2(seed + 4, x / 220, y / 220, 3) - 0.5) < 0.012) hazard[i] = BURN;
+      let depth = 0;
+      if (kind === 'ocean') depth = (0.46 - hgt) / 0.012;
+      else if (kind === 'lava') depth = (0.028 - Math.abs(fbm2(seed + 9, x / 300, y / 300, 3) - 0.5)) / 0.006;
+      else if (kind === 'toxic') depth = (0.36 - hgt) / 0.012;
+      else if (kind === 'ice') depth = (0.012 - Math.abs(fbm2(seed + 4, x / 220, y / 220, 3) - 0.5)) / 0.004;
+      soft[i] = clamp(depth + 0.5, 0, 1);
+      if (depth > 0) hazard[i] = kind === 'ocean' ? WATER : BURN;
     }
   }
   const canvas = document.createElement('canvas');
@@ -72,11 +77,13 @@ function buildTerrain(planet) {
       const shade = clamp(0.78 + (hl - hr) * 26, 0.35, 1.35);
       let c = hgt < 0.5 ? mixColor(pal[0], pal[1], clamp(hgt * 2, 0, 1)) : mixColor(pal[1], pal[2], clamp((hgt - 0.5) * 2.4, 0, 1));
       const grain = ((gx * 7919 + gy * 104729) % 17) / 17 - 0.5;
-      if (hazard[i] === WATER) c = mixColor([14, 40, 92], [40, 120, 170], clamp((hgt - 0.3) * 6, 0, 1));
-      else if (hazard[i] === BURN) c = kind === 'lava' ? [255, 150, 50] : kind === 'toxic' ? [190, 230, 60] : [40, 80, 150];
-      else if (kind === 'verdant' && fbm2(seed + 7, gx / 18, gy / 18, 2) > 0.66) c = mixColor(c, [190, 255, 220], 0.7);
+      if (soft[i] > 0) {
+        const hc = kind === 'ocean' ? mixColor([14, 40, 92], [40, 120, 170], clamp((hgt - 0.3) * 6, 0, 1))
+          : kind === 'lava' ? [255, 150, 50] : kind === 'toxic' ? [190, 230, 60] : [40, 80, 150];
+        c = mixColor(mixColor(c, [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], Math.min(1, soft[i] * 2)), hc, soft[i]);
+      } else if (kind === 'verdant' && fbm2(seed + 7, gx / 18, gy / 18, 2) > 0.66) c = mixColor(c, [190, 255, 220], 0.7);
       else if (kind === 'lava') c = mixColor(c, [255, 90, 30], clamp(0.06 - Math.abs(fbm2(seed + 9, gx * RES / 300, gy * RES / 300, 3) - 0.5), 0, 0.06) * 8);
-      const lit = hazard[i] === SAFE ? shade : 1;
+      const lit = shade + (1 - shade) * soft[i];
       d[i * 4] = clamp(c[0] * lit + grain * 10, 0, 255);
       d[i * 4 + 1] = clamp(c[1] * lit + grain * 10, 0, 255);
       d[i * 4 + 2] = clamp(c[2] * lit + grain * 10, 0, 255);
@@ -309,6 +316,9 @@ export function createSurfaceMode(game, opts) {
 
     mode.camera.x += (rover.x - mode.camera.x) * Math.min(1, dt * 4);
     mode.camera.y += (rover.y - mode.camera.y) * Math.min(1, dt * 4);
+    // Never show past the edge of the mapped ground.
+    mode.camera.x = clamp(mode.camera.x, Math.min(game.w / 2, WORLD_W / 2), Math.max(WORLD_W - game.w / 2, WORLD_W / 2));
+    mode.camera.y = clamp(mode.camera.y, Math.min(game.h / 2, WORLD_H / 2), Math.max(WORLD_H - game.h / 2, WORLD_H / 2));
     mode.near = near;
     mode.atLander = atLander;
     updateParticles(mode.particles, dt);
@@ -491,7 +501,8 @@ export function createSurfaceMode(game, opts) {
         shadowText(ctx, `${d} m`, sx, sy - 20, UI.textDim);
       } else {
         const a = Math.atan2(sy - h / 2, sx - w / 2);
-        const ex = clamp(w / 2 + Math.cos(a) * w, 30 * s, w - 30 * s), ey = clamp(h / 2 + Math.sin(a) * h, 230 * s, h - 30 * s);
+        // Edge arrows stay between the top panels and the prompt list.
+        const ex = clamp(w / 2 + Math.cos(a) * w, 30 * s, w - 30 * s), ey = clamp(h / 2 + Math.sin(a) * h, 230 * s, h - 150 * s);
         ctx.save();
         ctx.translate(ex, ey);
         ctx.rotate(a);
@@ -502,7 +513,9 @@ export function createSurfaceMode(game, opts) {
         ctx.restore();
         setFont(ctx, 11 * s, 700);
         ctx.textAlign = 'center';
-        shadowText(ctx, `${SITE_STYLE[site.kind].label} ${d} m`, ex - Math.cos(a) * 34 * s, ey - Math.sin(a) * 18 * s, rgba(c, 1));
+        const label = `${SITE_STYLE[site.kind].label} ${d} m`;
+        const half = ctx.measureText(label).width / 2 + 6 * s;
+        shadowText(ctx, label, clamp(ex - Math.cos(a) * 34 * s, half, w - half), ey - Math.sin(a) * 18 * s, rgba(c, 1));
       }
     }
   }

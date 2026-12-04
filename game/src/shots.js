@@ -94,6 +94,12 @@ export function stageScreenshot(game, shot, seed) {
     mode.ship.vy = Math.cos(out) * 40;
     mode.camera.x = (mode.ship.x + tx) / 2;
     mode.camera.y = (mode.ship.y + ty) / 2;
+    if (giant) {
+      // Turn the giant along its orbit to the open right-hand side of the frame.
+      const z = mode.camera.zoom;
+      const want = [mode.camera.x + (game.w * 0.7 - game.w / 2) / z, mode.camera.y + (game.h * 0.52 - game.h / 2) / z];
+      giant.angle = Math.atan2(want[1], want[0]);
+    }
     const scanned = star.planets.find((p) => p !== target && p.scanned);
     if (scanned) mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: scanned.features.map((f) => FEATURES[f].label).join(' · '), color: '#6ff7d8', t: 0.6, life: 60 };
     input.simulate('e', true);

@@ -1,6 +1,6 @@
 // Takes the entry's screenshots: serves game/ locally, opens each scene listed in shots.json
 // in headless Chromium at 1280x800, lets the game run, and saves a JPEG under 256 KiB.
-//   node tools/shoot.mjs [outDir]       (default: screenshots/)
+//   node tools/shoot.mjs [outDir] [shotsFile]     (defaults: screenshots/, shots.json)
 // Playwright is resolved from PLAYWRIGHT_DIR (a node_modules directory holding playwright).
 
 import { createServer } from 'node:http';
@@ -30,7 +30,7 @@ export function serveGame(port) {
 }
 
 async function main() {
-  const shots = JSON.parse(readFileSync(join(root, 'shots.json'), 'utf8'));
+  const shots = JSON.parse(readFileSync(process.argv[3] ?? join(root, 'shots.json'), 'utf8'));
   mkdirSync(outDir, { recursive: true });
   const port = 8700 + Math.floor(Math.random() * 200);
   const server = await serveGame(port);
