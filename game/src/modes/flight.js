@@ -471,6 +471,19 @@ export function createFlightMode(game, opts = {}) {
     if (isGate) drawGate(ctx, cx, cy, cls.radius * z * 1.4, t, survey.coresHeld.length >= 4);
     else drawStar(ctx, cx, cy, cls.radius * z, cls.color, t, mode.flare.warn ? 0.6 + 0.4 * Math.sin(t * 20) : 0);
 
+    // The belt's dust band: the zone where debris strikes the hull, readable before the first rock is near.
+    if (star.belt) {
+      const inner = (star.belt.radius - star.belt.width) * z, outer = (star.belt.radius + star.belt.width) * z;
+      const band = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
+      band.addColorStop(0, 'rgba(170,150,140,0)');
+      band.addColorStop(0.5, 'rgba(185,160,145,0.16)');
+      band.addColorStop(1, 'rgba(170,150,140,0)');
+      ctx.fillStyle = band;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outer, 0, Math.PI * 2);
+      ctx.arc(cx, cy, inner, 0, Math.PI * 2, true);
+      ctx.fill();
+    }
     for (const r of mode.belt) {
       const [sx, sy] = mode.toScreen(Math.cos(r.angle) * r.orbit, Math.sin(r.angle) * r.orbit);
       if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
