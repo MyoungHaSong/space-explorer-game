@@ -18,7 +18,7 @@ const DAY_SECONDS = 40;
 /** Ground camera magnification: the rover and the sites read at a glance, the fog keeps the rest a mystery. */
 const ZOOM = 1.4;
 /** Survey reach in world units: the rover works a site from beside it rather than parked on top of it. */
-const SURVEY_RANGE = 62;
+const SURVEY_RANGE = 62.0;
 
 const SITE_STYLE = {
   minerals: { label: 'Ore vein', color: [255, 211, 138] },
@@ -397,8 +397,9 @@ export function createSurfaceMode(game, opts) {
     drawLander(ctx, lsx, lsy, 1.6, t);
 
     const [rsx, rsy] = atGround(mode.rover.x, mode.rover.y);
-    const rolling = Math.abs(mode.rover.speed) > 10;
-    drawRover(ctx, rsx, rsy, mode.rover.angle, 2.2, t, rolling);
+    // Drawn at 2.2x: big enough to read, small enough to leave the site beside it in view.
+    const roverScale = 2.2;
+    drawRover(ctx, rsx, rsy, mode.rover.angle, roverScale, t, Math.abs(mode.rover.speed) > 10);
     drawParticles(ctx, mode.particles, atGround, 1);
 
     ctx.imageSmoothingQuality = 'high';
