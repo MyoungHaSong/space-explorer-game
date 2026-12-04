@@ -240,7 +240,8 @@ export function drawStar(ctx, x, y, r, color, t, flare = 0) {
     ctx.rotate(-turn);
   }
   ctx.restore();
-  ctx.drawImage(photosphereSprite(color, r), x - r, y - r, r * 2, r * 2);
+  const disc = paintPhotosphere(color, r);
+  ctx.drawImage(disc, x - r, y - r, r * 2, r * 2);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   // Chromosphere: a soft band of the star's own colour hugging the limb.
@@ -263,12 +264,15 @@ export function drawStar(ctx, x, y, r, color, t, flare = 0) {
   ctx.restore();
 }
 
+/** Photosphere sprites come in 4 px steps from 8 to 160 px so the cache stays small. */
+const clampRadius = (r) => (r < 8 ? 8 : r > 160 ? 160 : r);
+
 /**
  * The visible surface of a star, painted once per colour and size: limb darkening from a
  * near-white centre to a deep rim, granulation cells boiling over it, and a few cool spots.
  */
-function photosphereSprite(color, pxRadius) {
-  const r = Math.max(8, Math.min(160, Math.round(pxRadius / 4) * 4));
+function paintPhotosphere(color, radiusPx) {
+  const r = clampRadius(Math.round(radiusPx / 4) * 4);
   const key = `photosphere:${color.join(',')}:${r}`;
   const hit = spriteCache.get(key);
   if (hit) return hit;
