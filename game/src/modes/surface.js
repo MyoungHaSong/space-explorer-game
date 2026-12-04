@@ -175,7 +175,7 @@ function scatterBoulders(ctx, rng, hazard, gw, gh, pal) {
       outline.push([x + Math.cos(a) * reach, y + Math.sin(a) * reach * 0.8]);
     }
     // Shadow first, offset away from the light.
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
     traceStone(ctx, outline, r * 0.55, r * 0.5);
     ctx.fill();
     ctx.save();
@@ -190,13 +190,17 @@ function scatterBoulders(ctx, rng, hazard, gw, gh, pal) {
     ctx.fillStyle = rgba(lightColor, 0.75);
     traceStone(ctx, outline, -r * 0.42, -r * 0.4);
     ctx.fill();
-    if (r > 3.5) {
+    if (r >= 3.5) {
+      // A crack zig-zags from the left shoulder across the top to the lower right.
+      const crack = [
+        [-0.5, rng.range(-0.3, 0.2)],
+        [rng.range(-0.1, 0.2), rng.range(-0.1, 0.2)],
+        [0.3, 0.55],
+      ];
       ctx.strokeStyle = rgba(flankColor, 0.8);
-      ctx.lineWidth = 0.6;
+      ctx.lineWidth = 0.65;
       ctx.beginPath();
-      ctx.moveTo(x - r * 0.5, y - r * rng.range(-0.2, 0.3));
-      ctx.lineTo(x + r * rng.range(-0.1, 0.2), y + r * rng.range(-0.1, 0.2));
-      ctx.lineTo(x + r * 0.3, y + r * 0.55);
+      crack.forEach(([cx, cy], k) => (k ? ctx.lineTo(x + cx * r, y + cy * r) : ctx.moveTo(x + cx * r, y + cy * r)));
       ctx.stroke();
     }
     ctx.restore();

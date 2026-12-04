@@ -3,9 +3,16 @@
 
 // The modules are fetched side by side at boot (the screenshot stager only when a shot is asked for).
 const [
-  { createInput }, { createAudio }, { createSurvey },
-  { createTitleMode }, { createFlightMode }, { createChartMode }, { createSurfaceMode },
-  { createOutpostMode }, { createCodexMode }, { createEndingMode },
+  { createInput },
+  { createAudio },
+  { createSurvey },
+  { createTitleMode },
+  { createFlightMode },
+  { createChartMode },
+  { createSurfaceMode },
+  { createOutpostMode },
+  { createCodexMode },
+  { createEndingMode },
 ] = await Promise.all([
   import('./core/input.js'),
   import('./core/audio.js'),
