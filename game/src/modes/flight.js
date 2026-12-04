@@ -181,7 +181,7 @@ export function createFlightMode(game, opts = {}) {
       mode.toast = makeToast(
         isCore ? 'ECHO CORE SIGNAL — LAND TO RECOVER IT' : `WORLD SURVEYED: ${planet.name.toUpperCase()}`,
         `${def.label} · ${planet.features.map((f) => FEATURES[f].label).join(' · ')}`,
-        isCore ? '#7fffe0' : UI.teal, 5, planet);
+        isCore ? '#7fffe0' : UI.teal, 5, planet, `+${res?.value ?? 0} ⟡`);
       game.audio.discovery(isCore);
     } else if (target.kind === 'derelict') {
       const d = target.body;
@@ -193,7 +193,7 @@ export function createFlightMode(game, opts = {}) {
       addLog(survey, 'wreck', `${d.name}: nav log recovered, ${charted} stars charted to the east`, 35);
       emitBurst(p, target.x, target.y, [255, 179, 224], 30, 140);
       emitText(p, target.x, target.y - 40, '+35 ⟡', UI.amber);
-      mode.toast = makeToast(`DERELICT DATA: ${d.name.toUpperCase()}`, `Nav log decoded: ${charted} distant stars added to the chart`, '#ffb3e0', 4.5);
+      mode.toast = makeToast(`DERELICT DATA: ${d.name.toUpperCase()}`, `Nav log decoded: ${charted} distant stars added to the chart`, '#ffb3e0', 4.5, null, '+35 ⟡');
       game.audio.discovery(false);
     } else if (target.kind === 'comet') {
       const c = target.body;
@@ -206,7 +206,7 @@ export function createFlightMode(game, opts = {}) {
       addLog(survey, 'fuel', `${c.name}: coma sampled, ${ice}`, got.marks);
       emitBurst(p, target.x, target.y, [170, 225, 255], 36, 160);
       emitText(p, target.x, target.y - 40, got.fuel > 0 ? `+${got.fuel} fuel` : `+${got.marks} ⟡`, '#8fd8ff');
-      mode.toast = makeToast(`COMET SAMPLED: ${c.name.toUpperCase()}`, `Coma ice: ${ice}, +${got.marks} marks`, '#8fd8ff', 4.5);
+      mode.toast = makeToast(`COMET SAMPLED: ${c.name.toUpperCase()}`, `Coma ice: ${ice}, +${got.marks} marks`, '#8fd8ff', 4.5, null, got.fuel > 0 ? `+${got.fuel} fuel` : `+${got.marks} ⟡`);
       game.audio.discovery(false);
     }
   }

@@ -197,9 +197,9 @@ export function stageScreenshot(game, shot, seed) {
     cometAtPerihelion(star, cx + (COMET_AT[0] - game.w / 2) / z, cy + (COMET_AT[1] - game.h / 2) / z, 1.1);
     const scanned = star.planets.find((p) => p !== target && p.scanned);
     if (scanned) {
-      mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: [PLANET_KINDS[scanned.kind].label, ...scanned.features.map((f) => FEATURES[f].label)].join(' · '), color: '#6ff7d8', t: 0.6, life: 60, planet: scanned };
       // The banner's survey is the newest line in the log, as it is when a scan completes in play.
       const entry = survey.log.find((e) => e.text.startsWith(`Surveyed ${scanned.name}:`));
+      mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: [PLANET_KINDS[scanned.kind].label, ...scanned.features.map((f) => FEATURES[f].label)].join(' · '), color: '#6ff7d8', t: 0.6, life: 60, planet: scanned, reward: entry ? `+${entry.value} ⟡` : null };
       if (entry) {
         survey.log = [entry, ...survey.log.filter((e) => e !== entry)];
         entry.day = survey.day;

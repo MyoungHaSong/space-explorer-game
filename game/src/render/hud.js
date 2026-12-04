@@ -263,6 +263,21 @@ export function drawToast(ctx, toast, w, h, s, at = {}) {
     tcx = cx + pr + 10 * s;
     room = bw - 2 * pr - 50 * s;
   }
+  // What the find paid, as a badge on the banner's right edge that pops in after the title.
+  if (toast.reward) {
+    setFont(ctx, 17 * s, 800);
+    const rw = ctx.measureText(toast.reward).width + 22 * s, rh = 30 * s;
+    const pop = easeOutCubic((toast.t - 0.25) * 3);
+    const rx = x + bw - rw * 0.55, ry = y - rh * 0.35;
+    ctx.save();
+    ctx.translate(rx + rw / 2, ry + rh / 2);
+    ctx.scale(0.6 + pop * 0.4, 0.6 + pop * 0.4);
+    ctx.globalAlpha *= pop;
+    panel(ctx, -rw / 2, -rh / 2, rw, rh, { fill: 'rgba(40,26,8,0.95)', edge: UI.amber, corner: 8 });
+    ctx.textAlign = 'center';
+    shadowText(ctx, toast.reward, 0, 6 * s, UI.amber, 8);
+    ctx.restore();
+  }
   ctx.textAlign = 'center';
   setFont(ctx, 20 * s, 800);
   shadowText(ctx, fitText(ctx, toast.title, room), tcx, y + 30 * s, toast.color, 10);
@@ -280,8 +295,8 @@ export function updateToast(toast, dt) {
   return toast.t >= toast.life ? null : toast;
 }
 
-export function makeToast(title, text, color = UI.amber, life = 4, planet = null) {
-  return { title, text, color, t: 0, life, planet };
+export function makeToast(title, text, color = UI.amber, life = 4, planet = null, reward = null) {
+  return { title, text, color, t: 0, life, planet, reward };
 }
 
 /** Ages log entries so fresh ones glow briefly. */

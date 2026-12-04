@@ -350,7 +350,9 @@ export function createSurfaceMode(game, opts) {
           emitText(mode.particles, near.x, near.y - 30, res.text, res.color, 2.6);
           game.audio.discovery(!!res.core);
           if (res.lore) mode.lore = { ...res.lore, t: 0 };
-          mode.toast = makeToast(res.core ? 'ECHO CORE RECOVERED' : 'SITE SURVEYED', res.text, res.color, res.core ? 5 : 3.5, res.core ? planet : null);
+          // collectSite filed the find as the newest log line; its pay goes on the banner's badge.
+          const paid = survey.log[0]?.value ?? 0;
+          mode.toast = makeToast(res.core ? 'ECHO CORE RECOVERED' : 'SITE SURVEYED', res.text, res.color, res.core ? 5 : 3.5, res.core ? planet : null, paid > 0 ? `+${paid} ⟡` : null);
         }
       }
     } else if (mode.surveying) mode.surveying = null;
