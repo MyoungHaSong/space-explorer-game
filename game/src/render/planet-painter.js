@@ -238,15 +238,75 @@ export function drawStar(ctx, x, y, r, color, t, flare = 0) {
     ctx.rotate(-a);
   }
   ctx.restore();
-  const core = ctx.createRadialGradient(x, y, 0, x, y, r);
-  core.addColorStop(0, '#ffffff');
-  core.addColorStop(0.6, rgba(mixColor(color, [255, 255, 255], 0.6), 1));
-  core.addColorStop(1, rgba(color, 0.9));
+  ctx.drawImage(photosphereSprite(color, r), x - r, y - r, r * 2, r * 2);
+  // Chromosphere: a thin bright rim in the star's own colour.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const rim = ctx.createRadialGradient(x, y, r * 0.92, x, y, r * 1.22);
+  rim.addColorStop(0, rgba(color, 0));
+  rim.addColorStop(0.3, rgba(color, 0.5));
+  rim.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = rim;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // White-hot heart over the granulated disc.
+  const core = ctx.createRadialGradient(x, y, 0, x, y, r * 0.7);
+  core.addColorStop(0, 'rgba(255,255,255,0.45)');
+  core.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = core;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 }
+
+/**
+ * A star's disc painted once per colour and size: boiling granulation cells, a few dark
+ * spots, and limb darkening that deepens the colour toward the edge.
+ */
+function photosphereSprite(color, pxRadius) {
+  const r = Math.max(8, Math.min(160, Math.round(pxRadius / 4) * 4));
+  const key = `star:${color.join(',')}:${r}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+  const size = r * 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  const seed = color[0] * 7 + color[1] * 13 + color[2] * 17;
+  const hot = mixColor(color, [255, 250, 235], 0.5);
+  const deep = mixColor(color, [170, 24, 0], 0.6);
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const nx = (px + 0.5 - r) / r, ny = (py + 0.5 - r) / r;
+      const rr = nx * nx + ny * ny;
+      if (rr > 1) continue;
+      const nz = Math.sqrt(1 - rr);
+      const cells = fbm3(seed, nx * 16, ny * 16, nz * 16, 2);
+      const spots = fbm3(seed + 5, nx * 2.5, ny * 2.5, nz * 2.5, 3);
+      // Limb darkening: centre near white-hot, edge in the star's deeper tone.
+      let c = mixColor(deep, hot, Math.pow(nz, 1.1));
+      // Granulation: soft bright cells over darker lanes, a gentle boil rather than grit.
+      const boil = 0.88 + 0.24 * cells;
+      c = [Math.min(255, c[0] * boil), Math.min(255, c[1] * boil), Math.min(255, c[2] * boil)];
+      if (spots > 0.72) c = mixColor(c, [90, 24, 8], clamp01((spots - 0.72) * 8) * 0.75);
+      const i = (py * size + px) * 4;
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+      d[i + 3] = 255 * Math.min(1, (1 - Math.sqrt(rr)) * r * 0.9);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  spriteCache.set(key, canvas);
+  return canvas;
+}
+
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 /** The Choir Gate: three counter-rotating rings of lit stones around a still eye. */
 export function drawGate(ctx, x, y, r, t, awake) {
