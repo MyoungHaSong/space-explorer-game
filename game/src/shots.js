@@ -89,6 +89,8 @@ export function stageScreenshot(game, shot, seed) {
     const target = star.planets.find((p) => p.kind !== 'gas') ?? star.planets[0];
     target.scanned = false;
     survey.codexPlanets = survey.codexPlanets.filter((id) => id !== target.id);
+    // The log keeps no line about the world being scanned, so it and the prompt agree it is new.
+    survey.log = survey.log.filter((e) => !e.text.includes(target.name));
     const giant = star.planets.find((p) => p !== target && p.rings) ?? star.planets.find((p) => p !== target && p.kind === 'gas');
     // Swing the giant close to the target so one frame holds both.
     if (giant) giant.angle = target.angle + (giant.orbit > target.orbit ? 0.3 : -0.3);
