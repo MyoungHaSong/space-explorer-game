@@ -260,7 +260,8 @@ export function createFlightMode(game, opts = {}) {
     }
 
     // Star heat and collisions with worlds.
-    if (!isGate && rr < cls.radius * 2.4) hurt((cls.radius * 2.4 - rr) * 0.25 * dt, `Hull scorched by ${star.name}'s corona`);
+    // The corona burns harder toward the star, at most 14 hull a second: deadly to linger in, survivable to cross.
+    if (!isGate && rr < cls.radius * 2.4) hurt(Math.min(14, (cls.radius * 2.4 - rr) * 0.15) * dt, `Hull scorched by ${star.name}'s corona`);
     if (rr < cls.radius) {
       const k = cls.radius / rr;
       ship.x *= k; ship.y *= k;

@@ -43,7 +43,9 @@ async function guidedFlightStep() {
     const d2 = (p) => { const [x, y] = at(p); return Math.hypot(x - sh.x, y - sh.y); };
     const near = (list) => list.sort((a, b) => d2(a) - d2(b))[0];
     const unscanned = near(m.star.planets.filter((p) => !p.scanned));
-    const unvisited = near(m.star.planets.filter((p) => p.scanned && p.landable && p.sitesTaken.length === 0));
+    // One landing a world: the pilot moves on even when its rover came back empty-handed.
+    const landed = (window.__pilotLanded ??= new Set());
+    const unvisited = near(m.star.planets.filter((p) => p.scanned && p.landable && !landed.has(p.id)));
     let goal, kind, body = null;
     if (unscanned) { goal = at(unscanned); kind = 'scan'; body = unscanned; }
     else if (unvisited && s.fuel > 15) { goal = at(unvisited); kind = 'land'; body = unvisited; }
@@ -51,6 +53,15 @@ async function guidedFlightStep() {
       const out = Math.atan2(sh.y, sh.x);
       goal = [Math.cos(out) * (m.star.wellRadius + 300), Math.sin(out) * (m.star.wellRadius + 300)];
       kind = Math.hypot(sh.x, sh.y) > m.star.wellRadius + 40 ? 'jump' : 'leave';
+    }
+    // Never fly through the star: when the straight line passes its corona, aim for a point beside it.
+    const keepOut = 380; // past the widest corona (2.4 star radii)
+    const lx = goal[0] - sh.x, ly = goal[1] - sh.y, ll = Math.hypot(lx, ly) || 1;
+    const along = Math.max(0, Math.min(ll, (-sh.x * lx - sh.y * ly) / ll));
+    const cx = sh.x + (lx / ll) * along, cy = sh.y + (ly / ll) * along;
+    if (Math.hypot(cx, cy) < keepOut && along > 0 && along < ll) {
+      const side = Math.atan2(cy, cx) || Math.atan2(sh.y, sh.x) + Math.PI / 2;
+      goal = [Math.cos(side) * (keepOut + 150), Math.sin(side) * (keepOut + 150)];
     }
     const dx = goal[0] - sh.x, dy = goal[1] - sh.y, d = Math.hypot(dx, dy);
     const stopAt = kind === 'scan' ? body.radius + 200 : kind === 'land' ? body.radius + 40 : 0;
@@ -66,7 +77,7 @@ async function guidedFlightStep() {
       turn: Math.abs(diff) < 0.12 ? '' : diff > 0 ? 'd' : 'a',
       thrust: !slowing && dv > 18 && Math.abs(diff) < 0.4,
       scan: kind === 'scan' && !!m.scan.target && !m.scan.target.body.scanned,
-      land: !!m.near && m.near.ok && m.near.verb === 'Land on' && kind === 'land',
+      land: !!m.near && m.near.ok && m.near.verb === 'Land on' && kind === 'land' && !!landed.add(m.near.b.body.id),
       brake: slowing || (!!m.near && !m.near.ok && kind === 'land'),
     };
   });
