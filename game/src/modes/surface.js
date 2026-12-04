@@ -470,11 +470,34 @@ export function createSurfaceMode(game, opts) {
         }
         ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
         break;
-      case 'core':
+      case 'core': {
+        // A Choir cradle: three standing shards around the floating core, which hums with a slow pulse.
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2 + 0.5;
+          ctx.save();
+          ctx.translate(Math.cos(a) * 24, Math.sin(a) * 24);
+          ctx.rotate(a + Math.PI / 2);
+          ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(4, 5); ctx.lineTo(-4, 5); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        if (!taken) {
+          ctx.strokeStyle = rgba(c, 0.5 + 0.3 * Math.sin(t * 3));
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 30 + 4 * Math.sin(t * 3), 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+          ctx.lineWidth = 1.5;
+        }
         ctx.rotate(t);
-        ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(11, 0); ctx.lineTo(0, 16); ctx.lineTo(-11, 0); ctx.closePath();
+        ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(12, 0); ctx.lineTo(0, 18); ctx.lineTo(-12, 0); ctx.closePath();
         ctx.fill(); ctx.stroke();
+        if (!taken) {
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(5, 0); ctx.lineTo(0, 4); ctx.lineTo(-4, -2); ctx.closePath();
+          ctx.fill();
+        }
         break;
+      }
       case 'life':
         for (let i = 0; i < 7; i++) {
           const a = i * 0.9;

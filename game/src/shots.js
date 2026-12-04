@@ -183,9 +183,11 @@ export function stageScreenshot(game, shot, seed) {
       mode.tracks.push([x, y, Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x)]);
     }
     const a = Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x);
-    mode.rover.x = site.x - Math.cos(a) * 34;
-    mode.rover.y = site.y - Math.sin(a) * 34;
-    mode.rover.angle = a;
+    // Parked at the edge of survey range, beside the site rather than on top of it, so the Echo Core shows.
+    const side = a + 0.7;
+    mode.rover.x = site.x - Math.cos(side) * 44;
+    mode.rover.y = site.y - Math.sin(side) * 44;
+    mode.rover.angle = side + 0.4;
     mode.camera.x = mode.rover.x - Math.cos(a) * 120;
     mode.camera.y = mode.rover.y - Math.sin(a) * 60;
     mode.toast = null;
