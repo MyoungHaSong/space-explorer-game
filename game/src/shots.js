@@ -2,7 +2,7 @@
 // rules (jumps, scans, site surveys) to a mid-run state, then opens the requested scene and
 // holds the keys a player would hold there. Used for the entry's screenshots.
 
-import { createSurvey, currentStar, completeScan, performJump, jumpBlocker, collectSite, stats, buyUpgrade, declareVictory } from './world/survey.js';
+import { createSurvey, currentStar, completeScan, performJump, jumpBlocker, collectSite, stats, buyUpgrade, declareVictory, plotCourse } from './world/survey.js';
 import { FEATURES, PLANET_KINDS } from './world/planets.js';
 import { makeComet } from './world/comets.js';
 
@@ -218,7 +218,10 @@ export function stageScreenshot(game, shot, seed) {
     const here = currentStar(survey);
     const reach = survey.sector.stars.filter((s) => !s.visited && jumpBlocker(survey, s) === null).sort((a, b) => b.x - a.x);
     pinpointNextCore(survey);
-    game.mode.selected = reach[0] ?? here;
+    // The planner shows the first jump of the plotted course to the located core, as F picks it in play.
+    const core = survey.sector.cores.find((c) => c.pinpointed && !c.found);
+    const plotted = core && plotCourse(survey, survey.sector.stars[core.starId]);
+    game.mode.selected = plotted?.hops[0] ?? reach[0] ?? here;
     return;
   }
 

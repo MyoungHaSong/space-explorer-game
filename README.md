@@ -22,7 +22,7 @@ The game is `game/index.html` with its modules in `game/src/` (core, world, rend
 and `tools/playtest.mjs` plays scripted sessions in headless Chromium and fails on any console error.
 
 Controls: W / left mouse thrust, A D turn, S brake, Shift boost, E / right mouse hold to scan, L land or dock,
-M star chart, C codex, P pause, N mute. On the surface W A S D drive and E holds a site survey.
+M star chart (F there picks the next jump of the plotted course to a located core), C codex, P pause, N mute. On the surface W A S D drive and E holds a site survey.
 
 ---
 

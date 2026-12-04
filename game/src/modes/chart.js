@@ -4,7 +4,7 @@
 import { fbm2, dist } from '../core/random.js';
 import { STAR_CLASSES, SECTOR_W, SECTOR_H, tideFrontX, inMurk } from '../world/sector.js';
 import { depthPay } from '../world/planets.js';
-import { stats, currentStar, jumpBlocker, jumpPreview, performJump, checkEndings, nextObjective } from '../world/survey.js';
+import { stats, currentStar, jumpBlocker, jumpPreview, performJump, checkEndings, nextObjective, plotCourse } from '../world/survey.js';
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
 import { drawStatusPanel, drawDiscoveryLog, drawObjective, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
 import { UI, rgba, mixColor, setFont, shadowText, panel, button } from '../render/draw-kit.js';
@@ -29,6 +29,22 @@ export function createChartMode(game, opts = {}) {
     const k = Math.min((x1 - x0) / SECTOR_W, (y1 - y0) / SECTOR_H);
     const ox = x0 + ((x1 - x0) - SECTOR_W * k) / 2, oy = y0 + ((y1 - y0) - SECTOR_H * k) / 2;
     return { k, ox, oy, toScreen: (x, y) => [ox + x * k, oy + y * k] };
+  };
+
+  /**
+   * Where the plotted course leads: the nearest located Echo Core still out there, or the Choir Gate
+   * once all four are aboard. Null while no core has been located.
+   */
+  const courseGoal = () => {
+    const here = currentStar(survey);
+    if (survey.coresHeld.length >= 4) return sector.stars[sector.gateId];
+    const marked = sector.cores.filter((c) => c.pinpointed && !c.found && c.starId !== here.id).map((c) => sector.stars[c.starId]);
+    marked.sort((a, b) => dist(here.x, here.y, a.x, a.y) - dist(here.x, here.y, b.x, b.y));
+    return marked[0] ?? null;
+  };
+  const course = () => {
+    const goal = courseGoal();
+    return goal && goal !== currentStar(survey) ? plotCourse(survey, goal) : null;
   };
 
   const inWell = () => {
@@ -76,6 +92,13 @@ export function createChartMode(game, opts = {}) {
     if (input.mouse.clicked && mode.hover) {
       mode.selected = mode.hover;
       game.audio.click();
+    }
+    if (input.hit('f')) {
+      const c = course();
+      if (c) {
+        mode.selected = c.hops[0];
+        game.audio.click();
+      }
     }
     if (input.hit('Enter', 'j') && mode.selected) engage(mode.selected);
     if (input.hit('m', 'Tab', 'Escape') && returnTo) {
@@ -332,6 +355,8 @@ export function createChartMode(game, opts = {}) {
     }
 
     drawTide(ctx, L);
+    const plotted = course();
+    if (plotted) drawCourse(ctx, L, s, plotted);
 
     // Stars.
     for (const star of sector.stars) {
@@ -484,11 +509,75 @@ export function createChartMode(game, opts = {}) {
     ctx.textAlign = 'left';
     shadowText(ctx, `STAR CHART · ${sector.name.toUpperCase()}`, 334 * s, 40 * s, UI.amber, 10);
     setFont(ctx, 13 * s, 600);
-    shadowText(ctx, 'Click a star to plot · Enter or J to jump · M to return', 334 * s, 60 * s, UI.textDim);
+    shadowText(ctx, 'Click a star to plot · F: follow course · J: jump · M: return', 334 * s, 60 * s, UI.textDim);
     drawObjective(ctx, nextObjective(survey), w - 444 * s, 22 * s, 430 * s, s, mode.time);
     drawLegend(ctx, w, h, s);
     drawToast(ctx, mode.toast, w, h, s);
   };
+
+  /**
+   * The plotted course to the next goal: a marching dashed line through each hop, numbered on its
+   * legs, and a tag with what the whole chain costs, so a long trip reads as a plan of jumps.
+   */
+  function drawCourse(ctx, L, s, plotted) {
+    const here = currentStar(survey);
+    const pts = [here, ...plotted.hops].map((star) => L.toScreen(star.x, star.y));
+    const short = plotted.fuel > survey.fuel && !plotted.refuel;
+    const color = short ? [255, 170, 110] : [111, 247, 216];
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba(color, 0.18);
+    ctx.lineWidth = 9 * s;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+    ctx.strokeStyle = rgba(color, 0.9);
+    ctx.lineWidth = 2.2 * s;
+    ctx.setLineDash([7 * s, 6 * s]);
+    ctx.lineDashOffset = -mode.time * 18 * s;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Leg numbers at the middle of each jump.
+    for (let i = 1; i < pts.length; i++) {
+      const mx = (pts[i - 1][0] + pts[i][0]) / 2, my = (pts[i - 1][1] + pts[i][1]) / 2;
+      ctx.fillStyle = 'rgba(8,10,28,0.92)';
+      ctx.strokeStyle = rgba(color, 0.95);
+      ctx.lineWidth = 1.5 * s;
+      ctx.beginPath();
+      ctx.arc(mx, my, 8 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      setFont(ctx, 10 * s, 800);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = rgba(color, 1);
+      ctx.fillText(String(i), mx, my + 3.5 * s);
+    }
+    // The cost tag sits under the goal's label, pointing back along the course.
+    const [gx, gy] = pts[pts.length - 1];
+    const n = plotted.hops.length;
+    const head = `PLOTTED COURSE · ${n} jump${n > 1 ? 's' : ''}`;
+    const tail = short ? ` · tank holds ${Math.floor(survey.fuel)}: refuel en route` : plotted.refuel ? ' · Lamp Station en route' : '';
+    const body = `${plotted.fuel} fuel · ${plotted.days} days${tail}`;
+    setFont(ctx, 11 * s, 800);
+    const tw = Math.max(ctx.measureText(head).width, (setFont(ctx, 11 * s, 600), ctx.measureText(body).width)) + 20 * s;
+    const tx = Math.min(gx - tw / 2, game.w - 16 * s - tw), ty = gy + 36 * s;
+    ctx.fillStyle = 'rgba(8,10,28,0.82)';
+    ctx.strokeStyle = rgba(color, 0.6);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(tx, ty, tw, 38 * s, 5 * s);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    setFont(ctx, 11 * s, 800);
+    ctx.fillStyle = rgba(color, 1);
+    ctx.fillText(head, tx + 10 * s, ty + 15 * s);
+    setFont(ctx, 11 * s, 600);
+    ctx.fillStyle = UI.text;
+    ctx.fillText(body, tx + 10 * s, ty + 30 * s);
+    ctx.restore();
+  }
 
   function drawRoutePanel(ctx, s, h) {
     const x = 14 * s, y = 206 * s, w = 292 * s, ph = h - y - 14 * s;
@@ -535,6 +624,8 @@ export function createChartMode(game, opts = {}) {
     }
     if (target.coreIndex !== undefined && sector.cores[target.coreIndex].pinpointed) line('Echo Core', sector.cores[target.coreIndex].found ? 'recovered' : 'HERE', '#7fffe0');
     if (inMurk(sector, target.x, target.y)) line('Dust murk', '+35% fuel', '#e0b48c');
+    const leg = course()?.hops.indexOf(target) ?? -1;
+    if (leg >= 0) line('Plotted course', `jump ${leg + 1} of ${course().hops.length}`, UI.teal);
     const here = currentStar(survey);
     if (target !== here) {
       const p = jumpPreview(survey, target);

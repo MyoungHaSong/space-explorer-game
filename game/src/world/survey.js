@@ -106,7 +106,8 @@ export function nextObjective(survey, landedOn = null) {
     const cs = marked[0];
     if (cs.id === here.id) return { text: 'An Echo Core lies in this system: scan its worlds', urgent: false };
     const far = dist(here.x, here.y, cs.x, cs.y);
-    const how = far > stats(survey).jumpRange ? `about ${Math.ceil(far / stats(survey).jumpRange)} jumps: chain stars toward it on the chart` : 'in drive range: jump there from the chart';
+    const hops = far > stats(survey).jumpRange ? plotCourse(survey, cs)?.hops.length : 1;
+    const how = hops === 1 ? 'in drive range: jump there from the chart' : hops ? `${hops} jumps: press F on the chart to follow the plotted course` : 'no chain of stars reaches it yet: sense more of the Reach';
     return { text: `Echo Core at ${cs.name}, ${Math.round(far)} ly away (${how})`, urgent: false };
   }
   return { text: 'Find Choir ruins or buy a rumour to locate a core', urgent: false };
@@ -130,6 +131,49 @@ export function jumpPreview(survey, target) {
     days: jumpDays(here, target),
     distance: Math.round(dist(here.x, here.y, target.x, target.y)),
   };
+}
+
+/**
+ * The cheapest chain of jumps from the Moth's star to a target, weighing fuel, days (a day is
+ * worth 8 fuel: every day lets the Tide gain) and each stop (12: fewer, longer jumps), each hop inside drive
+ * range and none through a star the Tide has taken. Returns { hops, fuel, days, refuel } or null;
+ * `refuel` is true when a Lamp Station lies on the way, since a long chain only works with one.
+ */
+export function plotCourse(survey, target) {
+  const { stars } = survey.sector;
+  const here = currentStar(survey);
+  const st = stats(survey);
+  const DAY_WEIGHT = 8, HOP_WEIGHT = 12;
+  const cost = new Map([[here.id, 0]]);
+  const prev = new Map();
+  const open = new Set([here.id]);
+  while (open.size) {
+    let at = null;
+    for (const id of open) if (at === null || cost.get(id) < cost.get(at)) at = id;
+    open.delete(at);
+    if (at === target.id) break;
+    const a = stars[at];
+    for (const b of stars) {
+      if (b.lost || (b.special && b !== target) || b.id === at) continue;
+      if (dist(a.x, a.y, b.x, b.y) > st.jumpRange) continue;
+      const c = cost.get(at) + jumpFuelCost(survey.sector, a, b, st.efficiency) + jumpDays(a, b) * DAY_WEIGHT + HOP_WEIGHT;
+      if (c < (cost.get(b.id) ?? Infinity)) {
+        cost.set(b.id, c);
+        prev.set(b.id, at);
+        open.add(b.id);
+      }
+    }
+  }
+  if (!cost.has(target.id)) return null;
+  const hops = [];
+  for (let id = target.id; id !== here.id; id = prev.get(id)) hops.unshift(stars[id]);
+  let days = 0, fuel = 0;
+  hops.reduce((from, to) => {
+    days += jumpDays(from, to);
+    fuel += jumpFuelCost(survey.sector, from, to, st.efficiency);
+    return to;
+  }, here);
+  return { hops, fuel, days, refuel: hops.some((s) => s.outpost) };
 }
 
 /** Commits a jump: pays fuel and days, charts the arrival, and senses the stars around it. */
