@@ -55,7 +55,8 @@ function buildTerrain(planet) {
       }
       const i = gy * gw + gx;
       height[i] = hgt;
-      let depth = 0;
+      // Kinds with no hazard field stay at -Infinity: their ground is never tinted as hazard.
+      let depth = -Infinity;
       if (kind === 'ocean') depth = (0.46 - hgt) / 0.012;
       else if (kind === 'lava') depth = (0.028 - Math.abs(fbm2(seed + 9, x / 300, y / 300, 3) - 0.5)) / 0.006;
       else if (kind === 'toxic') depth = (0.36 - hgt) / 0.012;
@@ -85,7 +86,9 @@ function buildTerrain(planet) {
         c = mixColor(mixColor(c, [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], Math.min(1, soft[i] * 2)), hc, soft[i]);
       } else if (kind === 'verdant' && fbm2(seed + 7, gx / 18, gy / 18, 2) > 0.66) c = mixColor(c, [190, 255, 220], 0.7);
       else if (kind === 'lava') c = mixColor(c, [255, 90, 30], clamp(0.06 - Math.abs(fbm2(seed + 9, gx * RES / 300, gy * RES / 300, 3) - 0.5), 0, 0.06) * 8);
-      const lit = shade + (1 - shade) * soft[i];
+      let lit = shade + (1 - shade) * soft[i];
+      // Wind ripples on dune worlds: fine bands bent by the relief.
+      if (kind === 'desert') lit *= 1 + 0.07 * Math.sin((gx + gy * 0.45) * RES / 9 + hgt * 40);
       d[i * 4] = clamp(c[0] * lit + grain * 10, 0, 255);
       d[i * 4 + 1] = clamp(c[1] * lit + grain * 10, 0, 255);
       d[i * 4 + 2] = clamp(c[2] * lit + grain * 10, 0, 255);
@@ -500,7 +503,11 @@ export function createSurfaceMode(game, opts) {
       if (planet.sitesTaken.includes(site.id) || !siteKnown(site)) continue;
       const [sx, sy] = mode.toScreen(site.x, site.y);
       const c = SITE_STYLE[site.kind].color;
-      const on = sx > 0 && sy > 0 && sx < w && sy < h;
+      // A site under a HUD panel counts as off screen, so it gets a readable edge arrow instead of a hidden label.
+      const listTop = h - 14 * s - (44 + sites.length * 22) * s;
+      const underHud = (sx > w - 450 * s && sy < 230 * s) || (sx < 320 * s && sy < 240 * s)
+        || (sx > w - 300 * s && sy > listTop - 20 * s) || (sx < 420 * s && sy > h - 110 * s);
+      const on = sx > 0 && sy > 0 && sx < w && sy < h && !underHud;
       const d = Math.round(dist(site.x, site.y, mode.rover.x, mode.rover.y));
       if (on) {
         setFont(ctx, 13 * s, 700);
@@ -510,8 +517,9 @@ export function createSurfaceMode(game, opts) {
         shadowText(ctx, `${d} m`, sx, sy - 20 * ZOOM - 4, UI.textDim);
       } else {
         const a = Math.atan2(sy - h / 2, sx - w / 2);
-        // Edge arrows stay between the top panels and the prompt list.
-        const ex = clamp(w / 2 + Math.cos(a) * w, 30 * s, w - 30 * s), ey = clamp(h / 2 + Math.sin(a) * h, 230 * s, h - 150 * s);
+        // Edge arrows stay between the top panels and the prompt list, and above the site list on the right.
+        const ex = clamp(w / 2 + Math.cos(a) * w, 30 * s, w - 30 * s);
+        const ey = clamp(h / 2 + Math.sin(a) * h, 230 * s, ex > w - 320 * s ? listTop - 26 * s : h - 150 * s);
         arrows.push({ site, a, ex, ey, d, c });
       }
     }

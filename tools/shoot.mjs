@@ -17,7 +17,8 @@ const { chromium } = require('playwright');
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 
-export function serveGame(port) {
+/** Serves game/ on a free localhost port the OS picks; resolves to { server, port }. */
+export function serveGame() {
   const server = createServer((req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
     let file = join(gameDir, path);
@@ -26,14 +27,13 @@ export function serveGame(port) {
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
     res.end(readFileSync(file));
   });
-  return new Promise((resolve) => server.listen(port, () => resolve(server)));
+  return new Promise((resolve) => server.listen(0, () => resolve({ server, port: server.address().port })));
 }
 
 async function main() {
   const shots = JSON.parse(readFileSync(process.argv[3] ?? join(root, 'shots.json'), 'utf8'));
   mkdirSync(outDir, { recursive: true });
-  const port = 8700 + Math.floor(Math.random() * 200);
-  const server = await serveGame(port);
+  const { server, port } = await serveGame();
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const problems = [];

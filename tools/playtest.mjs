@@ -12,8 +12,7 @@ const seed = Number(process.argv[3] ?? 5);
 const require = createRequire(join(process.env.PLAYWRIGHT_DIR ?? '/home/choo2/.cache/plannet-stats-visible-verify/node_modules', 'x.js'));
 const { chromium } = require('playwright');
 
-const port = 8900 + Math.floor(Math.random() * 90);
-const server = await serveGame(port);
+const { server, port } = await serveGame();
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const problems = [];
@@ -46,6 +45,8 @@ const state = () => page.evaluate(() => {
 async function guidedFlightStep() {
   const plan = await page.evaluate(() => {
     const g = window.paleTide, m = g.mode, s = g.survey, sh = m.ship;
+    // The mode may have changed (landed, docked, ended) since the state was read.
+    if (m.name !== 'flight') return null;
     const at = (p) => [Math.cos(p.angle) * p.orbit, Math.sin(p.angle) * p.orbit];
     const d2 = (p) => { const [x, y] = at(p); return Math.hypot(x - sh.x, y - sh.y); };
     const near = (list) => list.sort((a, b) => d2(a) - d2(b))[0];
@@ -53,9 +54,11 @@ async function guidedFlightStep() {
     // One landing a world: the pilot moves on even when its rover came back empty-handed.
     const landed = (window.__pilotLanded ??= new Set());
     const unvisited = near(m.star.planets.filter((p) => p.scanned && p.landable && !landed.has(p.id)));
+    // After 70 s in one system the pilot heads out to jump, finished or not, so a run sees the chart and stations.
+    const linger = m.time > 70;
     let goal, kind, body = null;
-    if (unscanned) { goal = at(unscanned); kind = 'scan'; body = unscanned; }
-    else if (unvisited && s.fuel > 15) { goal = at(unvisited); kind = 'land'; body = unvisited; }
+    if (unscanned && !linger) { goal = at(unscanned); kind = 'scan'; body = unscanned; }
+    else if (unvisited && s.fuel > 15 && !linger) { goal = at(unvisited); kind = 'land'; body = unvisited; }
     else {
       const out = Math.atan2(sh.y, sh.x);
       goal = [Math.cos(out) * (m.star.wellRadius + 300), Math.sin(out) * (m.star.wellRadius + 300)];
@@ -88,6 +91,7 @@ async function guidedFlightStep() {
       brake: slowing || (!!m.near && !m.near.ok && kind === 'land'),
     };
   });
+  if (!plan) return;
   if (plan.kind === 'jump') { await page.keyboard.press('m'); return; }
   if (plan.land) { await page.keyboard.press('l'); return; }
   const keys = [plan.turn, plan.thrust ? 'w' : '', plan.brake ? 's' : '', plan.scan ? 'e' : ''].filter(Boolean);
@@ -112,6 +116,7 @@ while (Date.now() - t0 < seconds * 1000) {
       // Steer toward the nearest unscanned world with the mouse, then scan it.
       const pt = await page.evaluate(() => {
         const m = window.paleTide.mode;
+        if (m.name !== 'flight') return null;
         const p = m.star.planets.find((q) => !q.scanned) ?? m.star.planets[0];
         if (!p) return null;
         return m.toScreen(Math.cos(p.angle) * p.orbit, Math.sin(p.angle) * p.orbit);
@@ -182,6 +187,8 @@ while (Date.now() - t0 < seconds * 1000) {
     // Rover driver with the keys a player has: nearest open site while the air lasts, then the lander.
     const plan = await page.evaluate(() => {
       const m = window.paleTide.mode, r = m.rover;
+      // The rover may have lifted off (air out) since the state was read.
+      if (m.name !== 'surface') return null;
       const d = (p) => Math.hypot(p.x - r.x, p.y - r.y);
       const open = m.sites.filter((x) => !m.planet.sitesTaken.includes(x.id)).sort((a, b) => d(a) - d(b));
       const home = d(m.lander);
@@ -192,7 +199,8 @@ while (Date.now() - t0 < seconds * 1000) {
       // Close in with short pulses so the rover stops inside the 46 m survey ring instead of coasting past it.
       return { atGoal: dist < 36 && Math.abs(r.speed) < 40, home: goal === m.lander, turn: Math.abs(diff) < 0.15 ? '' : diff > 0 ? 'd' : 'a', go: Math.abs(diff) < 1.1 && dist > 30, pulse: dist < 160 ? 60 : 160 };
     });
-    if (plan.atGoal && plan.home) await page.keyboard.press('l');
+    if (!plan) { /* left the surface */ }
+    else if (plan.atGoal && plan.home) await page.keyboard.press('l');
     else if (plan.atGoal) {
       await page.keyboard.down('e');
       await page.waitForTimeout(1300);
