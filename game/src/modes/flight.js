@@ -451,6 +451,21 @@ export function createFlightMode(game, opts = {}) {
       ctx.fillStyle = 'rgba(255,196,107,0.6)';
       ctx.textAlign = 'center';
       ctx.fillText('JUMP LIMIT', cx, cy - star.wellRadius * z - 6);
+      // The corona's edge (where the hull starts to burn): faint from afar, bright and labelled up close.
+      const coronaR = cls.radius * 2.4;
+      const close = Math.hypot(ship.x, ship.y) < coronaR * 1.5;
+      const pulse = close ? 0.55 + 0.25 * Math.sin(t * 6) : 0.16;
+      ctx.setLineDash([4, 8]);
+      ctx.strokeStyle = `rgba(255,110,80,${pulse})`;
+      ctx.lineWidth = close ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coronaR * z, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (close) {
+        ctx.fillStyle = `rgba(255,140,110,${pulse})`;
+        ctx.fillText('CORONA · HULL BURNS', cx, cy + coronaR * z + 16);
+      }
     }
 
     if (isGate) drawGate(ctx, cx, cy, cls.radius * z * 1.4, t, survey.coresHeld.length >= 4);
@@ -489,7 +504,8 @@ export function createFlightMode(game, opts = {}) {
         }
       } else if (b.kind === 'station') drawStation(ctx, sx, sy, Math.max(0.6, z * 1.1), t);
       else drawDerelict(ctx, sx, sy, Math.max(0.8, z * 1.3), t, b.body.scanned);
-      drawBodyLabel(ctx, b, sx, sy, rr, s);
+      // A body whose centre is off screen is named by its edge marker instead (same bounds as drawOffscreenMarkers).
+      if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) drawBodyLabel(ctx, b, sx, sy, rr, s);
     }
 
     // Predicted drift.
@@ -640,7 +656,9 @@ export function createFlightMode(game, opts = {}) {
       if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) continue;
       const a = Math.atan2(sy - h / 2, sx - w / 2);
       const ex = clamp(w / 2 + Math.cos(a) * w, margin, w - margin);
-      const ey = clamp(h / 2 + Math.sin(a) * h, margin + 200 * s, h - margin);
+      let ey = clamp(h / 2 + Math.sin(a) * h, margin + 200 * s, h - margin);
+      // Bottom corners belong to the prompt list (left) and the system map (right): ride up the side edge instead.
+      if (ex < 345 * s || ex > w - 230 * s) ey = Math.min(ey, h - 240 * s);
       const important = b.kind === 'station' || (b.kind === 'planet' && !b.body.scanned) || (b.kind === 'planet' && b.body.features.includes('core'));
       ctx.save();
       ctx.translate(ex, ey);
@@ -654,7 +672,7 @@ export function createFlightMode(game, opts = {}) {
         setFont(ctx, 11 * s, 600);
         ctx.textAlign = 'center';
         const d = Math.round(dist(ship.x, ship.y, b.x, b.y));
-        const label = `${b.kind === 'planet' && !b.body.scanned ? 'unsurveyed' : b.body.name} · ${d}`;
+        const label = `${b.body.name}${b.kind === 'planet' && !b.body.scanned ? ' (unsurveyed)' : ''} · ${d}`;
         const half = ctx.measureText(label).width / 2 + 6 * s;
         shadowText(ctx, label, clamp(ex - Math.cos(a) * 30 * s, half, w - half), ey - Math.sin(a) * 22 * s, UI.text);
       }
