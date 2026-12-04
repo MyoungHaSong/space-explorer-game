@@ -2,7 +2,7 @@
 // shaped terrain (relief, craters, seas, lava, acid, crevasses) under fog of war,
 // racing its oxygen back to the lander.
 
-import { createRng, hashSeed, fbm2, clamp, dist } from '../core/random.js';
+import { createRng, hashSeed, fbm2, cellEdge, clamp, dist } from '../core/random.js';
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
 import { stats, collectSite, addLog, passDays, checkEndings, nextObjective } from '../world/survey.js';
 import { drawRover, drawLander } from '../render/craft-art.js';
@@ -67,6 +67,8 @@ function buildTerrain(planet) {
   const soft = new Float32Array(gw * gh);
   // Molten worlds: how far a cell sits from the river bank toward its white-hot middle (0..1).
   const heat = new Float32Array(gw * gh);
+  // Molten worlds: distance in noise units from a cell to the nearest river's centre line.
+  const riverGap = new Float32Array(gw * gh);
   const rng = createRng(hashSeed(planet.seed, 5));
   const craters = [];
   const craterCount = kind === 'rocky' ? 26 : kind === 'ocean' || kind === 'verdant' ? 4 : 12;
@@ -87,7 +89,10 @@ function buildTerrain(planet) {
       // Kinds with no hazard field stay at -Infinity: their ground is never tinted as hazard.
       let depth = -Infinity;
       if (kind === 'ocean') depth = (0.46 - hgt) / 0.012;
-      else if (kind === 'lava') depth = (0.028 - Math.abs(fbm2(seed + 9, x / 300, y / 300, 3) - 0.5)) / 0.006;
+      else if (kind === 'lava') {
+        riverGap[i] = Math.abs(fbm2(seed + 9, x / 300, y / 300, 3) - 0.5);
+        depth = (0.028 - riverGap[i]) / 0.006;
+      }
       else if (kind === 'toxic') depth = (0.36 - hgt) / 0.012;
       else if (kind === 'ice') depth = (0.012 - Math.abs(fbm2(seed + 4, x / 220, y / 220, 3) - 0.5)) / 0.004;
       // Ice rifts are narrow: their soft edge is spread wider so they read as blue chasms, not pixel lines.
@@ -119,13 +124,26 @@ function buildTerrain(planet) {
           : kind === 'ice' ? mixColor([120, 196, 236], [10, 30, 84], soft[i]) : [40, 80, 150];
         c = mixColor(mixColor(c, [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], Math.min(1, soft[i] * 2)), hc, soft[i]);
       } else if (moss > 0) c = mixColor(c, [150, 255, 205], moss * 0.72);
-      else if (kind === 'lava') c = mixColor(c, [255, 90, 30], clamp(0.06 - Math.abs(fbm2(seed + 9, gx * RES / 300, gy * RES / 300, 3) - 0.5), 0, 0.06) * 8);
+      else if (kind === 'lava') c = mixColor(c, [255, 90, 30], clamp(0.06 - riverGap[i], 0, 0.06) * 8);
       let lit = shade + (1 - shade) * Math.max(soft[i], moss * 0.6);
       // Wind ripples on dune worlds: fine bands bent by the relief.
       if (kind === 'desert') lit *= 1 + 0.07 * Math.sin((gx + gy * 0.45) * RES / 9 + hgt * 40);
-      d[i * 4] = clamp(c[0] * lit + grain * 10, 0, 255);
-      d[i * 4 + 1] = clamp(c[1] * lit + grain * 10, 0, 255);
-      d[i * 4 + 2] = clamp(c[2] * lit + grain * 10, 0, 255);
+      // Molten worlds: the ground between the rivers is cooled basalt broken into plates, its wide
+      // cracks still glowing (hotter near a river), fine seams dark.
+      let ember = 0;
+      if (kind === 'lava' && soft[i] === 0) {
+        // Warped so the plates are irregular slabs, not a honeycomb.
+        const wx = (fbm2(seed + 41, gx / 46, gy / 46, 2) - 0.5) * 1.1, wy = (fbm2(seed + 42, gx / 46, gy / 46, 2) - 0.5) * 1.1;
+        const plates = cellEdge(seed + 31, gx / 34 + wx, gy / 34 + wy);
+        const seams = cellEdge(seed + 37, gx / 11, gy / 11);
+        const near = clamp(1 - riverGap[i] / 0.09, 0, 1);
+        lit *= 1 - clamp(1 - seams / 0.07, 0, 1) * 0.32 - clamp(1 - Math.abs(plates - 0.11) / 0.05, 0, 1) * 0.22;
+        const flicker = clamp((fbm2(seed + 43, gx / 22, gy / 22, 2) - 0.25) * 2.4, 0.45, 1);
+        ember = clamp(1 - plates / 0.07, 0, 1) ** 1.4 * (0.4 + near * 0.6) * flicker;
+      }
+      d[i * 4] = clamp(c[0] * lit + grain * 10 + ember * 255, 0, 255);
+      d[i * 4 + 1] = clamp(c[1] * lit + grain * 10 + ember * 110, 0, 255);
+      d[i * 4 + 2] = clamp(c[2] * lit + grain * 10 + ember * 36, 0, 255);
       d[i * 4 + 3] = 255;
     }
   }

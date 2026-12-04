@@ -85,6 +85,24 @@ export function fbm3(seed, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   return sum / norm;
 }
 
+/**
+ * Cellular (Worley) noise: the gap between the nearest and second-nearest jittered cell points,
+ * in cell units. Near 0 on the borders between cells, so `cellEdge(...) < w` traces a web of cracks.
+ */
+export function cellEdge(seed, x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  let f1 = 9, f2 = 9;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const cx = xi + dx, cy = yi + dy;
+      const px = cx + lattice(seed, cx, cy, 1), py = cy + lattice(seed, cx, cy, 2);
+      const d = Math.hypot(px - x, py - y);
+      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+    }
+  }
+  return f2 - f1;
+}
+
 /** 2D fBm convenience wrapper. */
 export function fbm2(seed, x, y, octaves = 4) {
   return fbm3(seed, x, y, 0.5, octaves);
