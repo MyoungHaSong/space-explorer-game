@@ -72,13 +72,28 @@ function makeStarLayer(rng, count, sizeLo, sizeHi, tint) {
   return stars;
 }
 
+// Painting a nebula takes a few hundred milliseconds, so the chart, codex and a revisited system
+// reuse theirs. Oldest entries go first.
+const nebulaCache = new Map();
+
+function cachedNebula(seed, w, h, palette) {
+  const key = `${seed}:${w}x${h}:${palette.flat().join(',')}`;
+  let canvas = nebulaCache.get(key);
+  if (!canvas) {
+    canvas = paintNebula(seed, w, h, palette);
+    nebulaCache.set(key, canvas);
+    if (nebulaCache.size > 10) nebulaCache.delete(nebulaCache.keys().next().value);
+  }
+  return canvas;
+}
+
 /** Builds the sky for one place (seeded): nebula image plus star layers. */
 export function createBackdrop(seed, opts = {}) {
   const rng = createRng(hashSeed(seed, 88));
   const palette = opts.palette ?? NEBULA_PALETTES[Math.floor(rng.next() * NEBULA_PALETTES.length)];
   return {
     palette,
-    nebula: paintNebula(hashSeed(seed, 3), opts.w ?? 480, opts.h ?? 300, palette),
+    nebula: cachedNebula(hashSeed(seed, 3), opts.w ?? 480, opts.h ?? 300, palette),
     layers: [
       { depth: 0.04, stars: makeStarLayer(rng, 260, 0.4, 1.0, [230, 235, 255]) },
       { depth: 0.12, stars: makeStarLayer(rng, 120, 0.7, 1.5, [240, 240, 255]) },
