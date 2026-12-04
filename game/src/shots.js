@@ -31,9 +31,26 @@ function recoverCore(survey, index) {
   survey.starId = keep;
 }
 
+/** Lands on the first few surveyed worlds and takes their sample, probe and ruin sites. */
+function harvestSites(survey, worlds) {
+  const keep = survey.starId;
+  for (const id of survey.codexPlanets.slice(0, worlds)) {
+    const [sid, idx] = id.split('-').map(Number);
+    const planet = survey.sector.stars[sid].planets[idx];
+    if (!planet.landable) continue;
+    survey.starId = sid;
+    for (const f of planet.features) {
+      const site = FEATURES[f].site;
+      if (site && site !== 'core') collectSite(survey, planet, { id: `${site}-0`, kind: site, amount: 44 });
+    }
+  }
+  survey.starId = keep;
+}
+
 function midRunSurvey(seed) {
   const survey = createSurvey(seed);
   playForward(survey, 4);
+  harvestSites(survey, 6);
   recoverCore(survey, 0);
   buyUpgrade(survey, 'scanner');
   survey.fuel = Math.round(stats(survey).fuelMax * 0.62);
@@ -63,10 +80,10 @@ export function stageScreenshot(game, shot, seed) {
     const target = star.planets.find((p) => p.kind !== 'gas') ?? star.planets[0];
     target.scanned = false;
     survey.codexPlanets = survey.codexPlanets.filter((id) => id !== target.id);
-    const giant = star.planets.find((p) => p.rings) ?? star.planets[star.planets.length - 1];
+    const giant = star.planets.find((p) => p !== target && p.rings) ?? star.planets.find((p) => p !== target && p.kind === 'gas');
     // Swing the giant close to the target so one frame holds both.
-    giant.angle = target.angle + (giant.orbit > target.orbit ? 0.35 : -0.35);
-    game.setMode('flight', { arrival: 'shot', zoom: 0.62 });
+    if (giant) giant.angle = target.angle + (giant.orbit > target.orbit ? 0.3 : -0.3);
+    game.setMode('flight', { arrival: 'shot', zoom: 0.7 });
     const mode = game.mode;
     const tx = Math.cos(target.angle) * target.orbit, ty = Math.sin(target.angle) * target.orbit;
     const out = target.angle + 0.5;

@@ -536,10 +536,16 @@ export function createFlightMode(game, opts = {}) {
       name = b.body.name; sub = b.body.scanned ? 'data recovered' : 'scan for its nav log'; color = '#ffb3e0';
     }
     ctx.textAlign = 'center';
-    setFont(ctx, 13 * s, 700);
-    shadowText(ctx, name, sx, sy + rr + 20 * s, color);
+    // Keep the label on screen when its body sits at the edge.
     setFont(ctx, 11 * s, 600);
-    shadowText(ctx, sub, sx, sy + rr + 35 * s, UI.textDim);
+    let half = ctx.measureText(sub).width / 2;
+    setFont(ctx, 13 * s, 700);
+    half = Math.max(half, ctx.measureText(name).width / 2) + 8 * s;
+    const lx = Math.min(game.w - half, Math.max(half, sx));
+    const ly = Math.min(game.h - 22 * s, sy + rr + 20 * s);
+    shadowText(ctx, name, lx, ly, color);
+    setFont(ctx, 11 * s, 600);
+    shadowText(ctx, sub, lx, ly + 15 * s, UI.textDim);
     if (mode.lock && mode.lock.body === b.body) {
       ctx.strokeStyle = UI.amber;
       ctx.lineWidth = 1.5;
@@ -636,7 +642,9 @@ export function createFlightMode(game, opts = {}) {
         setFont(ctx, 11 * s, 600);
         ctx.textAlign = 'center';
         const d = Math.round(dist(ship.x, ship.y, b.x, b.y));
-        shadowText(ctx, `${b.kind === 'planet' && !b.body.scanned ? 'unsurveyed' : b.body.name} · ${d}`, ex - Math.cos(a) * 30 * s, ey - Math.sin(a) * 22 * s, UI.text);
+        const label = `${b.kind === 'planet' && !b.body.scanned ? 'unsurveyed' : b.body.name} · ${d}`;
+        const half = ctx.measureText(label).width / 2 + 6 * s;
+        shadowText(ctx, label, clamp(ex - Math.cos(a) * 30 * s, half, w - half), ey - Math.sin(a) * 22 * s, UI.text);
       }
     }
   }

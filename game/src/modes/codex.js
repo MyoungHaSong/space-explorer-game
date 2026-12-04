@@ -7,6 +7,7 @@ import { drawCoreSlots, ageLog } from '../render/hud.js';
 import { UI, setFont, shadowText, panel, wrapText } from '../render/draw-kit.js';
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
 import { CHOIR_FRAGMENTS } from '../world/lore.js';
+import { fieldNote } from '../world/field-notes.js';
 import { CORE_COUNT } from '../world/sector.js';
 
 export function createCodexMode(game, opts) {
@@ -48,29 +49,8 @@ export function createCodexMode(game, opts) {
       ctx.fillText('No worlds surveyed yet. Hold E near a world to scan it.', gx + 20 * s, gy + 64 * s);
     }
     ids.forEach((id, i) => {
-      const p = planetById(id);
       const x = gx + (i % cols) * (cw + 12 * s), y = gy + Math.floor(i / cols) * (ch + 12 * s);
-      const core = p.features.includes('core');
-      panel(ctx, x, y, cw, ch, { edge: core ? '#7fffe0' : undefined });
-      const pr = Math.min(ch * 0.32, cw * 0.17);
-      drawPlanet(ctx, p, x + pr + 18 * s, y + ch / 2, pr, -0.6);
-      const tx = x + pr * 2 + 34 * s, tw = cw - (tx - x) - 12 * s;
-      setFont(ctx, 15 * s, 700);
-      ctx.fillStyle = core ? '#7fffe0' : UI.text;
-      ctx.textAlign = 'left';
-      const nameLines = wrapText(ctx, p.name, tw).slice(0, 2);
-      nameLines.forEach((l, k) => ctx.fillText(l, tx, y + 28 * s + k * 18 * s));
-      let ly = y + 30 * s + nameLines.length * 18 * s;
-      setFont(ctx, 12 * s, 600);
-      ctx.fillStyle = UI.amber;
-      ctx.fillText(PLANET_KINDS[p.kind].label, tx, ly);
-      ly += 18 * s;
-      ctx.fillStyle = UI.textDim;
-      for (const f of p.features) {
-        if (ly > y + ch - 10 * s) break;
-        ctx.fillText(`• ${FEATURES[f].label}`, tx, ly);
-        ly += 16 * s;
-      }
+      drawWorldCard(ctx, planetById(id), x, y, cw, ch, s);
     });
     const pages = Math.max(1, Math.ceil(survey.codexPlanets.length / 9));
     setFont(ctx, 13 * s, 600);
@@ -116,4 +96,57 @@ export function createCodexMode(game, opts) {
   };
 
   return mode;
+}
+
+const FEATURE_COLORS = { core: '#7fffe0', ruins: UI.violet, life: '#9dffcf', minerals: '#ffd38a', volatiles: '#9fd8ff', probe: '#ffb38a', storms: '#ff8a7a', vents: '#ff8a7a', deuterium: '#ffcf9a' };
+
+/** One codex card: portrait, name, kind, home star, then every feature with whether its site was surveyed. */
+function drawWorldCard(ctx, p, x, y, cw, ch, s) {
+  const core = p.features.includes('core');
+  panel(ctx, x, y, cw, ch, { edge: core ? '#7fffe0' : undefined });
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 2, y + 2, cw - 4, ch - 4);
+  ctx.clip();
+  const pr = Math.min(ch * 0.22, cw * 0.13, 34 * s);
+  const px = x + 16 * s + pr, py = y + 14 * s + pr;
+  drawPlanet(ctx, p, px, py, pr, -0.6);
+  const tx = px + pr + 16 * s, tw = x + cw - tx - 10 * s;
+  ctx.textAlign = 'left';
+  setFont(ctx, 15 * s, 700);
+  ctx.fillStyle = core ? '#7fffe0' : UI.text;
+  const nameLines = wrapText(ctx, p.name, tw).slice(0, 2);
+  nameLines.forEach((l, k) => ctx.fillText(l, tx, y + 26 * s + k * 17 * s));
+  let ly = y + 26 * s + nameLines.length * 17 * s;
+  setFont(ctx, 12 * s, 700);
+  ctx.fillStyle = UI.amber;
+  ctx.fillText(PLANET_KINDS[p.kind].label, tx, ly);
+  ly = Math.max(ly + 22 * s, py + pr + 22 * s);
+  setFont(ctx, 12 * s, 600);
+  for (const f of p.features) {
+    const site = FEATURES[f].site;
+    const done = site && p.sitesTaken.some((t) => t.startsWith(`${site}-`));
+    for (const [k, l] of wrapText(ctx, FEATURES[f].label + (done ? '  ✓' : ''), cw - 40 * s).entries()) {
+      if (ly > y + ch - 8 * s) break;
+      if (k === 0) {
+        ctx.fillStyle = FEATURE_COLORS[f] ?? UI.textDim;
+        ctx.beginPath();
+        ctx.arc(x + 20 * s, ly - 4 * s, 3.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = done ? UI.text : UI.textDim;
+      ctx.fillText(l, x + 30 * s, ly);
+      ly += 16 * s;
+    }
+  }
+  ly += 8 * s;
+  setFont(ctx, 12 * s, 500);
+  ctx.font = `italic ${ctx.font}`;
+  ctx.fillStyle = '#c9cfe8';
+  for (const l of wrapText(ctx, fieldNote(p), cw - 32 * s)) {
+    if (ly > y + ch - 10 * s) break;
+    ctx.fillText(l, x + 16 * s, ly);
+    ly += 15 * s;
+  }
+  ctx.restore();
 }

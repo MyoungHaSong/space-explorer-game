@@ -46,7 +46,8 @@ function buildTerrain(planet) {
       if (kind === 'desert') hgt += Math.sin((x + y * 0.5) / 26 + hgt * 9) * 0.025;
       for (const [cx, cy, cr] of craters) {
         const d = Math.hypot(x - cx, y - cy) / cr;
-        if (d < 1.3) hgt += d < 1 ? -0.12 * (1 - d * d) : 0.05 * (1.3 - d) / 0.3;
+        // Bowl plus a raised rim, continuous at d = 1 so the rim has no hard step.
+        if (d < 1.3) hgt += d < 1 ? -0.12 * (1 - d * d) + 0.05 * d ** 4 : 0.05 * (1.3 - d) / 0.3;
       }
       const i = gy * gw + gx;
       height[i] = hgt;
@@ -153,7 +154,8 @@ export function createSurfaceMode(game, opts) {
   fog.width = WORLD_W / FOG_RES;
   fog.height = WORLD_H / FOG_RES;
   const fogCtx = fog.getContext('2d', { willReadFrequently: true });
-  fogCtx.fillStyle = 'rgba(3,4,12,0.84)';
+  // Unexplored ground stays readable as a dim place; only what the rover has seen is lit.
+  fogCtx.fillStyle = 'rgba(4,6,16,0.66)';
   fogCtx.fillRect(0, 0, fog.width, fog.height);
 
   const st0 = stats(survey);
@@ -358,7 +360,7 @@ export function createSurfaceMode(game, opts) {
     drawLander(ctx, lsx, lsy, 1.6, t);
 
     const [rsx, rsy] = mode.toScreen(mode.rover.x, mode.rover.y);
-    drawRover(ctx, rsx, rsy, mode.rover.angle, 2, t, Math.abs(mode.rover.speed) > 10);
+    drawRover(ctx, rsx, rsy, mode.rover.angle, 2.6, t, Math.abs(mode.rover.speed) > 10);
     drawParticles(ctx, mode.particles, mode.toScreen, 1);
 
     ctx.imageSmoothingQuality = 'high';
