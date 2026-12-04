@@ -155,47 +155,43 @@ function buildTerrain(planet) {
 }
 
 /**
- * Boulders painted into the terrain image: lumpy angular stones (not smooth balls) with a cast
- * shadow, a sunlit upper-left face, a dark lower flank and a few cracks across the top.
+ * Boulders painted into the terrain image: angular stones rather than smooth balls, each with a
+ * cast shadow, a dark lower-right flank, a sunlit upper-left face and, on the larger ones, a crack.
  */
 function scatterBoulders(ctx, rng, hazard, gw, gh, pal) {
-  const base = mixColor(pal[0], pal[1], 0.45);
-  const lit = mixColor(pal[2], [255, 244, 225], 0.12);
-  const dark = mixColor(pal[0], [0, 0, 0], 0.45);
+  const faceColor = mixColor(pal[0], pal[1], 0.45);
+  const lightColor = mixColor(pal[2], [255, 244, 225], 0.12);
+  const flankColor = mixColor(pal[0], [0, 0, 0], 0.45);
   for (let i = 0; i < 340; i++) {
     const x = rng.range(0, gw), y = rng.range(0, gh);
     if (hazard[Math.floor(y) * gw + Math.floor(x)] !== SAFE) continue;
-    const r = rng.range(1.5, 7);
-    const n = 6 + Math.floor(rng.range(0, 4));
-    const turn = rng.range(0, Math.PI * 2);
-    const pts = [];
-    for (let k = 0; k < n; k++) {
-      const a = turn + (k / n) * Math.PI * 2 + rng.range(-0.25, 0.25);
-      const rr = r * rng.range(0.72, 1.12);
-      pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8]);
+    const r = rng.range(1.8, 7.5);
+    const corners = 6 + Math.floor(rng.range(0, 4));
+    const spin = rng.range(0, Math.PI * 2);
+    const outline = [];
+    for (let k = 0; k < corners; k++) {
+      const a = spin + (k / corners) * Math.PI * 2 + rng.range(-0.25, 0.25);
+      const reach = r * rng.range(0.72, 1.12);
+      outline.push([x + Math.cos(a) * reach, y + Math.sin(a) * reach * 0.8]);
     }
-    const trace = (dx, dy) => {
-      ctx.beginPath();
-      pts.forEach(([px, py], k) => (k ? ctx.lineTo(px + dx, py + dy) : ctx.moveTo(px + dx, py + dy)));
-      ctx.closePath();
-    };
+    // Shadow first, offset away from the light.
     ctx.fillStyle = 'rgba(0,0,0,0.38)';
-    trace(r * 0.55, r * 0.5);
+    traceStone(ctx, outline, r * 0.55, r * 0.5);
     ctx.fill();
     ctx.save();
-    trace(0, 0);
-    ctx.fillStyle = rgba(dark);
+    traceStone(ctx, outline, 0, 0);
+    ctx.fillStyle = rgba(flankColor);
     ctx.fill();
     ctx.clip();
-    // Lit face: the same outline nudged toward the light, so the dark flank stays along the lower right.
-    ctx.fillStyle = rgba(base);
-    trace(-r * 0.18, -r * 0.16);
+    // The same outline nudged toward the light twice: face, then highlight; the flank stays lower right.
+    ctx.fillStyle = rgba(faceColor);
+    traceStone(ctx, outline, -r * 0.18, -r * 0.16);
     ctx.fill();
-    ctx.fillStyle = rgba(lit, 0.75);
-    trace(-r * 0.42, -r * 0.4);
+    ctx.fillStyle = rgba(lightColor, 0.75);
+    traceStone(ctx, outline, -r * 0.42, -r * 0.4);
     ctx.fill();
     if (r > 3.5) {
-      ctx.strokeStyle = rgba(dark, 0.8);
+      ctx.strokeStyle = rgba(flankColor, 0.8);
       ctx.lineWidth = 0.6;
       ctx.beginPath();
       ctx.moveTo(x - r * 0.5, y - r * rng.range(-0.2, 0.3));
@@ -205,6 +201,13 @@ function scatterBoulders(ctx, rng, hazard, gw, gh, pal) {
     }
     ctx.restore();
   }
+}
+
+/** Path of a stone's outline shifted by (dx, dy). */
+function traceStone(ctx, outline, dx, dy) {
+  ctx.beginPath();
+  outline.forEach(([px, py], k) => (k ? ctx.lineTo(px + dx, py + dy) : ctx.moveTo(px + dx, py + dy)));
+  ctx.closePath();
 }
 
 function terrainAt(terrain, x, y) {

@@ -42,8 +42,8 @@ async function main() {
   page.on('request', (r) => { if (!r.url().startsWith(`http://localhost:${port}`)) problems.push(`network: ${r.url()}`); });
   for (const shot of shots) {
     await page.goto(`http://localhost:${port}/index.html${shot.query}`);
-    // main.js loads its modules with import() at boot: wait until the game object holds a mode.
-    await page.waitForFunction(() => window.paleTide?.mode, null, { timeout: 10000 });
+    // main.js fetches its modules with import() at boot: wait for the game object to hold a mode.
+    await page.waitForFunction(() => Boolean(window.paleTide?.mode), null, { timeout: 10000 });
     // `until` is a page expression: the shot is taken on the first frame it holds.
     if (shot.until) await page.waitForFunction(shot.until, null, { timeout: 10000, polling: 'raf' });
     else await page.waitForTimeout(shot.wait ?? 1500);
