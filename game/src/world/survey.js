@@ -206,7 +206,7 @@ export function collectSite(survey, planet, site) {
       const v = Math.round(site.amount * 1.3 * far);
       survey.credits += v;
       survey.hull = Math.min(stats(survey).hullMax, survey.hull + 12);
-      addLog(survey, 'probe', `Salvaged a lost probe on ${planet.name} (+12 hull)`, v);
+      addLog(survey, 'probe', `Probe salvaged on ${planet.name}: hull +12`, v);
       return { text: `Probe salvage  +${v} marks, +12 hull`, color: '#ffc0a0' };
     }
     case 'ruins': {
