@@ -4,6 +4,7 @@
 import { UI, rgba, panel, gauge, setFont, shadowText, logIcon, logColor, easeOutCubic, wrapText } from './draw-kit.js';
 import { stats, tideDistance } from '../world/survey.js';
 import { CORE_COUNT } from '../world/sector.js';
+import { drawPlanet } from './planet-painter.js';
 
 function fitText(ctx, text, maxW) {
   if (ctx.measureText(text).width <= maxW) return text;
@@ -238,13 +239,26 @@ export function drawToast(ctx, toast, w, h, s, at = {}) {
     ctx.fillStyle = g;
     ctx.fillRect(x, y, bw, bh);
   }
+  // A surveyed world's portrait sits at the banner's left, ringed in the banner's colour.
+  let tcx = cx, room = bw - 30 * s;
+  if (toast.planet) {
+    const pr = bh * 0.34, px = x + 18 * s + pr, py = y + bh / 2;
+    drawPlanet(ctx, toast.planet, px, py, pr * (toast.planet.rings ? 0.66 : 1), -0.6);
+    ctx.strokeStyle = toast.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(px, py, pr + 5 * s, -Math.PI / 2, -Math.PI / 2 + Math.min(1, toast.t * 1.5) * Math.PI * 2);
+    ctx.stroke();
+    tcx = cx + pr + 10 * s;
+    room = bw - 2 * pr - 50 * s;
+  }
   ctx.textAlign = 'center';
   setFont(ctx, 20 * s, 800);
-  shadowText(ctx, toast.title, cx, y + 30 * s, toast.color, 10);
+  shadowText(ctx, fitText(ctx, toast.title, room), tcx, y + 30 * s, toast.color, 10);
   if (toast.text) {
     setFont(ctx, 14 * s, 600);
     ctx.fillStyle = UI.text;
-    ctx.fillText(fitText(ctx, toast.text, bw - 30 * s), cx, y + 56 * s);
+    ctx.fillText(fitText(ctx, toast.text, room), tcx, y + 56 * s);
   }
   ctx.restore();
 }
@@ -255,8 +269,8 @@ export function updateToast(toast, dt) {
   return toast.t >= toast.life ? null : toast;
 }
 
-export function makeToast(title, text, color = UI.amber, life = 4) {
-  return { title, text, color, t: 0, life };
+export function makeToast(title, text, color = UI.amber, life = 4, planet = null) {
+  return { title, text, color, t: 0, life, planet };
 }
 
 /** Ages log entries so fresh ones glow briefly. */

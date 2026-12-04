@@ -308,7 +308,7 @@ export function createSurfaceMode(game, opts) {
           emitText(mode.particles, near.x, near.y - 30, res.text, res.color, 2.6);
           game.audio.discovery(!!res.core);
           if (res.lore) mode.lore = { ...res.lore, t: 0 };
-          mode.toast = makeToast(res.core ? 'ECHO CORE RECOVERED' : 'SITE SURVEYED', res.text, res.color, res.core ? 5 : 3.5);
+          mode.toast = makeToast(res.core ? 'ECHO CORE RECOVERED' : 'SITE SURVEYED', res.text, res.color, res.core ? 5 : 3.5, res.core ? planet : null);
         }
       }
     } else if (mode.surveying) mode.surveying = null;

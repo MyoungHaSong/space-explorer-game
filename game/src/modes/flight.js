@@ -173,7 +173,7 @@ export function createFlightMode(game, opts = {}) {
       mode.toast = makeToast(
         isCore ? 'ECHO CORE SIGNAL — LAND TO RECOVER IT' : `WORLD SURVEYED: ${planet.name.toUpperCase()}`,
         `${def.label} · ${planet.features.map((f) => FEATURES[f].label).join(' · ')}`,
-        isCore ? '#7fffe0' : UI.teal, 5);
+        isCore ? '#7fffe0' : UI.teal, 5, planet);
       game.audio.discovery(isCore);
     } else if (target.kind === 'derelict') {
       const d = target.body;

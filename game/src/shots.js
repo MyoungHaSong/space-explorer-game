@@ -3,7 +3,7 @@
 // holds the keys a player would hold there. Used for the entry's screenshots.
 
 import { createSurvey, currentStar, completeScan, performJump, jumpBlocker, collectSite, stats, buyUpgrade } from './world/survey.js';
-import { FEATURES } from './world/planets.js';
+import { FEATURES, PLANET_KINDS } from './world/planets.js';
 
 /** Flies an eastward survey for a number of jumps, scanning every world on the way. */
 function playForward(survey, jumps) {
@@ -150,7 +150,7 @@ export function stageScreenshot(game, shot, seed) {
     }
     const scanned = star.planets.find((p) => p !== target && p.scanned);
     if (scanned) {
-      mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: scanned.features.map((f) => FEATURES[f].label).join(' · '), color: '#6ff7d8', t: 0.6, life: 60 };
+      mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: [PLANET_KINDS[scanned.kind].label, ...scanned.features.map((f) => FEATURES[f].label)].join(' · '), color: '#6ff7d8', t: 0.6, life: 60, planet: scanned };
       // The banner's survey is the newest line in the log, as it is when a scan completes in play.
       const entry = survey.log.find((e) => e.text.startsWith(`Surveyed ${scanned.name}:`));
       if (entry) {
