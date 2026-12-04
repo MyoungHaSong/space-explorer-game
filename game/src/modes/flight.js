@@ -825,7 +825,14 @@ export function createFlightMode(game, opts = {}) {
   function drawMinimap(ctx, list, x, y, size, s) {
     panel(ctx, x, y, size, size, { title: 'SYSTEM', titleSize: 11 * s });
     const cx = x + size / 2, cy = y + size / 2 + 8 * s;
-    const k = (size * 0.42) / star.systemRadius;
+    // Scaled to the outermost world or the jump limit, so the orbits fill the panel; a comet or the
+    // Moth beyond that is clipped at the frame.
+    const reach = Math.max(isGate ? 0 : star.wellRadius, ...list.filter((b) => b.kind === 'planet').map((b) => b.body.orbit));
+    const k = (size * 0.38) / (reach || star.systemRadius);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 4 * s, y + 26 * s, size - 8 * s, size - 30 * s);
+    ctx.clip();
     ctx.strokeStyle = 'rgba(170,190,255,0.18)';
     ctx.lineWidth = 1;
     for (const b of list) {
@@ -842,17 +849,65 @@ export function createFlightMode(game, opts = {}) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    ctx.fillStyle = rgba(cls.color, 1);
+    // The star with its glow, so the map reads as a system even at a glance.
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 16 * s);
+    glow.addColorStop(0, rgba(cls.color, 0.75));
+    glow.addColorStop(1, rgba(cls.color, 0));
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 16 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff8e8';
     ctx.beginPath();
     ctx.arc(cx, cy, 4 * s, 0, Math.PI * 2);
     ctx.fill();
+    const pulse = 0.5 + 0.5 * Math.sin(mode.time * 4);
+    let surveyed = 0, worlds = 0;
     for (const b of list) {
       const px = cx + b.x * k, py = cy + b.y * k;
-      ctx.fillStyle = b.kind === 'station' ? UI.amber : b.kind === 'derelict' ? '#ffb3e0' : b.kind === 'comet' ? '#8fd8ff'
-        : b.body.features.includes('core') && b.body.scanned ? '#7fffe0' : b.body.scanned ? '#9fb4ff' : '#ffffff';
+      if (b.kind !== 'planet') {
+        ctx.fillStyle = b.kind === 'station' ? UI.amber : b.kind === 'derelict' ? '#ffb3e0' : '#8fd8ff';
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      // Worlds in their own colours once surveyed; unsurveyed ones grey with a dashed ring.
+      const p = b.body;
+      const pr = (p.kind === 'gas' ? 6 : 4.5) * s;
+      worlds++;
+      if (p.scanned) {
+        surveyed++;
+        const pal = PLANET_KINDS[p.kind].palette;
+        const disc = ctx.createRadialGradient(px - pr * 0.4, py - pr * 0.4, 0, px, py, pr);
+        disc.addColorStop(0, rgba(pal[2], 1));
+        disc.addColorStop(0.6, rgba(pal[1], 1));
+        disc.addColorStop(1, rgba(pal[0], 1));
+        ctx.fillStyle = disc;
+      } else {
+        ctx.fillStyle = 'rgba(150,156,180,0.9)';
+      }
       ctx.beginPath();
-      ctx.arc(px, py, (b.kind === 'planet' ? (b.body.kind === 'gas' ? 4 : 3) : 2.5) * s, 0, Math.PI * 2);
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
       ctx.fill();
+      if (p.rings) {
+        ctx.strokeStyle = 'rgba(240,220,190,0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(px, py, pr * 1.8, pr * 0.55, -0.35, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const hasCore = p.scanned && p.features.includes('core');
+      const targeted = mode.scan.target && mode.scan.target.body === p;
+      if (hasCore || targeted || !p.scanned) {
+        ctx.strokeStyle = hasCore ? '#7fffe0' : targeted ? rgba([111, 247, 216], 0.5 + 0.5 * pulse) : 'rgba(200,210,255,0.5)';
+        ctx.lineWidth = targeted ? 1.8 : 1;
+        if (!p.scanned && !targeted) ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.arc(px, py, pr + (targeted ? 3 + pulse * 2 : 2.5) * s, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
     ctx.fillStyle = UI.amber;
     ctx.save();
@@ -862,6 +917,11 @@ export function createFlightMode(game, opts = {}) {
     ctx.moveTo(6 * s, 0); ctx.lineTo(-4 * s, -4 * s); ctx.lineTo(-4 * s, 4 * s); ctx.closePath();
     ctx.fill();
     ctx.restore();
+    ctx.restore();
+    setFont(ctx, 10 * s, 700);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = surveyed === worlds ? '#7fffe0' : UI.textDim;
+    ctx.fillText(`${surveyed}/${worlds} surveyed`, x + size - 10 * s, y + 18 * s);
   }
 
   return mode;
