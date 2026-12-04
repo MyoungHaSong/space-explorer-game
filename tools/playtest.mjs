@@ -28,7 +28,7 @@ await page.keyboard.press('Enter');
 const state = () => page.evaluate(() => {
   const g = window.paleTide;
   const s = g.survey;
-  return { mode: g.mode.name, day: s ? Math.floor(s.day) : 0, fuel: s ? Math.floor(s.fuel) : 0, hull: s ? Math.floor(s.hull) : 0, credits: s?.credits ?? 0, cores: s?.coresHeld.length ?? 0, jumps: s?.stats.jumps ?? 0, scans: s?.stats.scans ?? 0, ending: s?.ending?.kind ?? null, ...roverState(g.mode) };
+  return { mode: g.mode.name, day: s ? Math.floor(s.day) : 0, fuel: s ? Math.floor(s.fuel) : 0, hull: s ? Math.floor(s.hull) : 0, credits: s?.credits ?? 0, cores: s?.coresHeld.length ?? 0, jumps: s?.stats.jumps ?? 0, scans: s?.stats.scans ?? 0, landings: s?.stats.landings ?? 0, ending: s?.ending?.kind ?? null, ...roverState(g.mode) };
   // On the ground: which world, air left, sites still open and how far the nearest one is.
   function roverState(m) {
     if (m.name !== 'surface') return {};
@@ -84,7 +84,7 @@ async function guidedFlightStep() {
       turn: Math.abs(diff) < 0.12 ? '' : diff > 0 ? 'd' : 'a',
       thrust: !slowing && dv > 18 && Math.abs(diff) < 0.4,
       scan: kind === 'scan' && !!m.scan.target && !m.scan.target.body.scanned,
-      land: !!m.near && m.near.ok && m.near.verb === 'Land on' && kind === 'land' && !!landed.add(m.near.b.body.id),
+      land: !!m.near && m.near.ok && m.near.verb === 'Land on' && kind === 'land' && m.near.b.body === body && !!landed.add(body.id),
       brake: slowing || (!!m.near && !m.near.ok && kind === 'land'),
     };
   });
