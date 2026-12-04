@@ -30,6 +30,17 @@ const SITE_STYLE = {
 /** Hazard codes in the terrain grid. */
 const SAFE = 0, WATER = 1, BURN = 2;
 
+/**
+ * Lava colour: dark red at the bank, orange in the flow, near-white along the hot middle,
+ * broken by plates of cooling crust (crust noise > 0.56) that thin out where the flow is hottest.
+ */
+function moltenColor(heat, crust) {
+  let c = heat < 0.5 ? mixColor([196, 52, 18], [255, 140, 40], heat * 2) : mixColor([255, 140, 40], [255, 236, 160], (heat - 0.5) * 2);
+  const plate = clamp((crust - 0.56) * 9, 0, 1) * (1 - heat * 0.85);
+  if (plate > 0) c = mixColor(c, [74, 26, 18], plate * 0.85);
+  return c;
+}
+
 function buildTerrain(planet) {
   const kind = planet.kind;
   const pal = PLANET_KINDS[kind].palette;
@@ -38,6 +49,8 @@ function buildTerrain(planet) {
   const hazard = new Uint8Array(gw * gh);
   // How deep into a hazard each cell is (0 = safe ground, 1 = fully inside), so its edge is painted soft.
   const soft = new Float32Array(gw * gh);
+  // Molten worlds: how far a cell sits from the river bank toward its white-hot middle (0..1).
+  const heat = new Float32Array(gw * gh);
   const rng = createRng(hashSeed(planet.seed, 5));
   const craters = [];
   const craterCount = kind === 'rocky' ? 26 : kind === 'ocean' || kind === 'verdant' ? 4 : 12;
@@ -62,6 +75,7 @@ function buildTerrain(planet) {
       else if (kind === 'toxic') depth = (0.36 - hgt) / 0.012;
       else if (kind === 'ice') depth = (0.012 - Math.abs(fbm2(seed + 4, x / 220, y / 220, 3) - 0.5)) / 0.004;
       soft[i] = clamp(depth + 0.5, 0, 1);
+      if (kind === 'lava') heat[i] = clamp(depth / 4, 0, 1);
       if (depth > 0) hazard[i] = kind === 'ocean' ? WATER : BURN;
     }
   }
@@ -82,7 +96,7 @@ function buildTerrain(planet) {
       const grain = ((gx * 7919 + gy * 104729) % 17) / 17 - 0.5;
       if (soft[i] > 0) {
         const hc = kind === 'ocean' ? mixColor([14, 40, 92], [40, 120, 170], clamp((hgt - 0.3) * 6, 0, 1))
-          : kind === 'lava' ? [255, 150, 50] : kind === 'toxic' ? [190, 230, 60] : [40, 80, 150];
+          : kind === 'lava' ? moltenColor(heat[i], fbm2(seed + 21, gx / 14, gy / 14, 3)) : kind === 'toxic' ? [190, 230, 60] : [40, 80, 150];
         c = mixColor(mixColor(c, [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], Math.min(1, soft[i] * 2)), hc, soft[i]);
       } else if (kind === 'verdant' && fbm2(seed + 7, gx / 18, gy / 18, 2) > 0.66) c = mixColor(c, [190, 255, 220], 0.7);
       else if (kind === 'lava') c = mixColor(c, [255, 90, 30], clamp(0.06 - Math.abs(fbm2(seed + 9, gx * RES / 300, gy * RES / 300, 3) - 0.5), 0, 0.06) * 8);
