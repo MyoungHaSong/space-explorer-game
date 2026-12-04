@@ -21,7 +21,7 @@ export function createTitleMode(game, opts) {
     id: 'title-giant', kind: 'gas', seed: hashSeed(seed, 1234), tilt: 0.35, hue: -6, rings: true, features: [],
   };
   const moon = { id: 'title-moon', kind: 'verdant', seed: hashSeed(seed, 99), tilt: 0.1, hue: 4, rings: false, features: [] };
-  const mode = { name: 'title', time: 0, backdrop: createBackdrop(seed + 21, { palette: [[110, 60, 190], [40, 150, 190]] }) };
+  const mode = { name: 'title', time: 0, backdrop: createBackdrop(seed + 21, { palette: [[110, 60, 190], [40, 150, 190], [230, 110, 170]] }) };
 
   const launch = () => game.newSurvey(seed);
 
