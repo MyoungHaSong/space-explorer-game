@@ -242,25 +242,22 @@ export function drawStar(ctx, x, y, r, color, t, flare = 0) {
   ctx.restore();
   const disc = paintPhotosphere(color, r);
   ctx.drawImage(disc, x - r, y - r, r * 2, r * 2);
+  // Two additive layers over the disc: the chromosphere, a soft band of the star's own colour
+  // hugging the limb, and a white-hot heart. Each is [inner, outer, stops as [at, rgb, alpha]].
+  const layers = [
+    [r * 0.92, r * 1.22, [[0, color, 0], [0.3, color, 0.5], [1, color, 0]]],
+    [0, r * 0.7, [[0, [255, 255, 255], 0.45], [1, [255, 255, 255], 0]]],
+  ];
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  // Chromosphere: a soft band of the star's own colour hugging the limb.
-  const band = ctx.createRadialGradient(x, y, r * 0.92, x, y, r * 1.22);
-  band.addColorStop(0, rgba(color, 0));
-  band.addColorStop(0.3, rgba(color, 0.5));
-  band.addColorStop(1, rgba(color, 0));
-  ctx.fillStyle = band;
-  ctx.beginPath();
-  ctx.arc(x, y, r * 1.22, 0, Math.PI * 2);
-  ctx.fill();
-  // A white-hot heart laid over the boiling disc.
-  const heart = ctx.createRadialGradient(x, y, 0, x, y, r * 0.7);
-  heart.addColorStop(0, 'rgba(255,255,255,0.45)');
-  heart.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = heart;
-  ctx.beginPath();
-  ctx.arc(x, y, r * 0.7, 0, Math.PI * 2);
-  ctx.fill();
+  for (const [inner, outer, stops] of layers) {
+    const fill = ctx.createRadialGradient(x, y, inner, x, y, outer);
+    for (const [at, rgb, alpha] of stops) fill.addColorStop(at, rgba(rgb, alpha));
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(x, y, outer, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
