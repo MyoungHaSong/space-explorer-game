@@ -43,12 +43,17 @@ function paintNebula(seed, w, h, palette) {
       const core = smoothstep(0.58, 0.71, n2);
       const lane = smoothstep(0.9, 0.995, ridge) * cloud;
       const edge = cloud * (1 - cloud) * 4;
+      // Thin bright strands of ionised gas threading the clouds, and a second, rim-coloured
+      // cloud system offset from the first so one sky holds more than one hue.
+      const strand = Math.pow(1 - Math.abs(fbm3(seed + 23, u * 5 + n2 * 1.4, v * 5 - n1, 0.9, 4) * 2 - 1), 12);
+      const n3 = fbm3(seed + 29, u * 1.8 - n1 * 1.2, v * 1.8 + n1, 2.6, 4);
+      const veil = smoothstep(0.5, 0.7, n3) * (1 - cloud * 0.6);
       let c = mixColor(c1, c2, Math.min(1, Math.max(0, n1 * 1.7 - 0.35)));
-      c = mixColor(c, rim, edge * 0.7);
-      c = mixColor(c, hot, core * 0.6);
+      c = mixColor(c, rim, Math.min(1, edge * 0.7 + veil * 0.8));
+      c = mixColor(c, hot, Math.min(1, core * 0.6 + strand * (cloud + veil) * 0.5));
       const shade = 1 - lane * 0.55;
       const grain = 0.55 + 0.9 * fbm3(seed + 17, u * 9 + n2 * 2, v * 9, 0.7, 3);
-      const a = Math.min(0.8, wash + (cloud * Math.sqrt(cloud) * 0.55 + core * 0.15) * grain) * (1 - lane * 0.45);
+      const a = Math.min(0.8, wash + (cloud * Math.sqrt(cloud) * 0.55 + core * 0.15 + veil * 0.22 + strand * (cloud + veil) * 0.3) * grain) * (1 - lane * 0.45);
       const i = (y * w + x) * 4;
       d[i] = c[0] * shade; d[i + 1] = c[1] * shade; d[i + 2] = c[2] * shade;
       d[i + 3] = a * 225;
@@ -93,7 +98,7 @@ export function createBackdrop(seed, opts = {}) {
   const palette = opts.palette ?? NEBULA_PALETTES[Math.floor(rng.next() * NEBULA_PALETTES.length)];
   return {
     palette,
-    nebula: cachedNebula(hashSeed(seed, 3), opts.w ?? 480, opts.h ?? 300, palette),
+    nebula: cachedNebula(hashSeed(seed, 3), opts.w ?? 640, opts.h ?? 400, palette),
     layers: [
       { depth: 0.04, stars: makeStarLayer(rng, 620, 0.6, 1.3, [230, 235, 255]) },
       { depth: 0.12, stars: makeStarLayer(rng, 220, 0.7, 1.5, [240, 240, 255]) },
