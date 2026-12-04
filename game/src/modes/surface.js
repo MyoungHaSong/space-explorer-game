@@ -148,8 +148,9 @@ function buildTerrain(planet) {
     }
   }
   ctx.putImageData(img, 0, 0);
-  // Island stones are grey basalt, not the sea-blue of the world's palette.
-  scatterBoulders(ctx, rng, hazard, gw, gh, kind === 'ocean' ? [[62, 60, 54], [116, 110, 96], [196, 188, 166]] : pal);
+  // Island stones and molten worlds' rocks are dark basalt, not the sea-blue or lava-orange of the world's palette.
+  const stone = kind === 'ocean' ? [[62, 60, 54], [116, 110, 96], [196, 188, 166]] : kind === 'lava' ? [[26, 18, 18], [70, 48, 42], [150, 112, 96]] : pal;
+  scatterBoulders(ctx, rng, hazard, gw, gh, stone);
   return { height, hazard, gw, gh, canvas };
 }
 
@@ -593,9 +594,10 @@ export function createSurfaceMode(game, opts) {
       if (on) {
         setFont(ctx, 13 * s, 700);
         ctx.textAlign = 'center';
-        shadowText(ctx, SITE_STYLE[site.kind].label, sx, sy - 34 * ZOOM - 4, rgba(c, 1));
+        // Both lines sit above the survey ring (radius 34 world units), clear of its stroke.
+        shadowText(ctx, SITE_STYLE[site.kind].label, sx, sy - 34 * ZOOM - 19 * s, rgba(c, 1));
         setFont(ctx, 11 * s, 600);
-        shadowText(ctx, `${d} m`, sx, sy - 20 * ZOOM - 4, UI.textDim);
+        shadowText(ctx, `${d} m`, sx, sy - 34 * ZOOM - 5 * s, UI.textDim);
       } else {
         const a = Math.atan2(sy - h / 2, sx - w / 2);
         // Edge arrows stay between the top panels and the prompt list, and above the site list on the right.
