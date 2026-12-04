@@ -43,6 +43,14 @@ function moltenColor(heat, crust) {
   return c;
 }
 
+/** Archipelago land by height above the sea (0.46): pale beach, green lowland, dark forest, bare highland. */
+function islandColor(hgt) {
+  const t = (hgt - 0.46) / 0.22;
+  if (t < 0.08) return mixColor([206, 194, 146], [112, 156, 96], clamp(t / 0.08, 0, 1));
+  if (t < 0.55) return mixColor([112, 156, 96], [46, 104, 68], (t - 0.08) / 0.47);
+  return mixColor([46, 104, 68], [150, 146, 120], clamp((t - 0.55) / 0.45, 0, 1));
+}
+
 function buildTerrain(planet) {
   const kind = planet.kind;
   const pal = PLANET_KINDS[kind].palette;
@@ -94,15 +102,17 @@ function buildTerrain(planet) {
       const hl = height[Math.max(0, gy - 1) * gw + Math.max(0, gx - 1)];
       const hr = height[Math.min(gh - 1, gy + 1) * gw + Math.min(gw - 1, gx + 1)];
       const shade = clamp(0.78 + (hl - hr) * 26, 0.35, 1.35);
-      let c = hgt < 0.5 ? mixColor(pal[0], pal[1], clamp(hgt * 2, 0, 1)) : mixColor(pal[1], pal[2], clamp((hgt - 0.5) * 2.4, 0, 1));
+      let c = kind === 'ocean' ? islandColor(hgt) : hgt < 0.5 ? mixColor(pal[0], pal[1], clamp(hgt * 2, 0, 1)) : mixColor(pal[1], pal[2], clamp((hgt - 0.5) * 2.4, 0, 1));
       const grain = ((gx * 7919 + gy * 104729) % 17) / 17 - 0.5;
+      // Lantern-moss: luminous patches with soft edges, lit from within.
+      const moss = kind === 'verdant' ? clamp((fbm2(seed + 7, gx / 18, gy / 18, 2) - 0.6) * 10, 0, 1) : 0;
       if (soft[i] > 0) {
-        const hc = kind === 'ocean' ? mixColor([14, 40, 92], [40, 120, 170], clamp((hgt - 0.3) * 6, 0, 1))
+        const hc = kind === 'ocean' ? mixColor([10, 34, 86], [46, 172, 186], clamp((hgt - 0.3) / 0.16, 0, 1) ** 2)
           : kind === 'lava' ? moltenColor(heat[i], fbm2(seed + 21, gx / 14, gy / 14, 3)) : kind === 'toxic' ? [190, 230, 60] : [40, 80, 150];
         c = mixColor(mixColor(c, [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], Math.min(1, soft[i] * 2)), hc, soft[i]);
-      } else if (kind === 'verdant' && fbm2(seed + 7, gx / 18, gy / 18, 2) > 0.66) c = mixColor(c, [190, 255, 220], 0.7);
+      } else if (moss > 0) c = mixColor(c, [150, 255, 205], moss * 0.72);
       else if (kind === 'lava') c = mixColor(c, [255, 90, 30], clamp(0.06 - Math.abs(fbm2(seed + 9, gx * RES / 300, gy * RES / 300, 3) - 0.5), 0, 0.06) * 8);
-      let lit = shade + (1 - shade) * soft[i];
+      let lit = shade + (1 - shade) * Math.max(soft[i], moss * 0.6);
       // Wind ripples on dune worlds: fine bands bent by the relief.
       if (kind === 'desert') lit *= 1 + 0.07 * Math.sin((gx + gy * 0.45) * RES / 9 + hgt * 40);
       d[i * 4] = clamp(c[0] * lit + grain * 10, 0, 255);
@@ -112,7 +122,8 @@ function buildTerrain(planet) {
     }
   }
   ctx.putImageData(img, 0, 0);
-  scatterBoulders(ctx, rng, hazard, gw, gh, pal);
+  // Island stones are grey basalt, not the sea-blue of the world's palette.
+  scatterBoulders(ctx, rng, hazard, gw, gh, kind === 'ocean' ? [[62, 60, 54], [116, 110, 96], [196, 188, 166]] : pal);
   return { height, hazard, gw, gh, canvas };
 }
 
