@@ -247,17 +247,19 @@ export function createChartMode(game, opts = {}) {
       ctx.setLineDash([]);
     }
 
-    // Route flown so far.
-    ctx.strokeStyle = 'rgba(255,196,107,0.55)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 5]);
+    // Route flown so far: a warm trail with a soft glow under it.
     ctx.beginPath();
     survey.route.forEach((id, i) => {
       const [x, y] = L.toScreen(sector.stars[id].x, sector.stars[id].y);
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
     });
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,196,107,0.16)';
+    ctx.lineWidth = 8 * s;
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,206,130,0.9)';
+    ctx.lineWidth = 2.5 * s;
+    ctx.stroke();
 
     // Drive range.
     const [hx, hy] = L.toScreen(here.x, here.y);
