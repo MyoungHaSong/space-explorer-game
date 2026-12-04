@@ -40,6 +40,50 @@ function dryWorldVariant(planet, x, y, z, n, c) {
   }
 }
 
+const craterSets = new Map();
+
+/**
+ * Impact craters of a barren world as [x, y, z, size] on the unit sphere, from its seed:
+ * a dozen small pits, a few mid-sized basins and one young crater with bright rays.
+ */
+function cratersOf(planet) {
+  let set = craterSets.get(planet.id);
+  if (set) return set;
+  set = [];
+  let h = (planet.seed >>> 0) || 1;
+  const next = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; };
+  for (let i = 0; i < 18; i++) {
+    const u = next() * 2 - 1, a = next() * Math.PI * 2, k = Math.sqrt(1 - u * u);
+    set.push([k * Math.cos(a), u, k * Math.sin(a), i === 0 ? 0.16 : i < 5 ? 0.1 + next() * 0.08 : 0.035 + next() * 0.04]);
+  }
+  craterSets.set(planet.id, set);
+  return set;
+}
+
+/** Shades colour c at sphere point (x, y, z) by the craters of a barren world. */
+function craterShade(planet, x, y, z, c) {
+  const set = cratersOf(planet);
+  for (let i = 0; i < set.length; i++) {
+    const [cx, cy, cz, size] = set[i];
+    const d = Math.acos(Math.max(-1, Math.min(1, x * cx + y * cy + z * cz))) / size;
+    if (i === 0 && d < 4.5 && d > 1.15) {
+      // Ray system of the youngest crater: pale streaks thrown out across the plains.
+      const ray = Math.abs(Math.sin(Math.atan2(y - cy, x - cx) * 9 + cz * 7));
+      if (ray > 0.86) c = mixColor(c, [214, 206, 196], 0.32 * (1 - d / 4.5) * (ray - 0.86) / 0.14);
+    }
+    // Bowl: a shadowed wall under the rim, a flatter floor, and a central peak in the big ones.
+    if (d < 0.85) {
+      const wall = Math.max(0, (d - 0.45) / 0.4);
+      c = mixColor(c, [c[0] * 0.55, c[1] * 0.53, c[2] * 0.53], 0.3 + 0.45 * wall * wall);
+      if (size > 0.09 && d < 0.14) c = mixColor(c, [206, 198, 186], 0.35 * (1 - d / 0.14));
+    } else if (d < 1.2) {
+      // Raised rim fading into the plain, brightest at its crest.
+      c = mixColor(c, [222, 214, 202], 0.22 * Math.max(0, 1 - Math.abs(d - 0.93) / 0.27));
+    }
+  }
+  return c;
+}
+
 /** Colour of one point on a planet's sphere (x, y, z on the unit sphere). */
 function surfaceColor(planet, x, y, z) {
   const pal = PLANET_KINDS[planet.kind].palette;
@@ -88,7 +132,8 @@ function surfaceColor(planet, x, y, z) {
     }
     default: {
       const crater = fbm3(s + 2, x * 8, y * 8, z * 8, 2);
-      return dryWorldVariant(planet, x, y, z, n, ramp(pal, n * 0.8 + (crater > 0.66 ? -0.25 : 0) + (crater > 0.6 && crater < 0.66 ? 0.15 : 0)));
+      const ground = ramp(pal, n * 0.8 + (crater > 0.66 ? -0.25 : 0) + (crater > 0.6 && crater < 0.66 ? 0.15 : 0));
+      return dryWorldVariant(planet, x, y, z, n, planet.kind === 'rocky' ? craterShade(planet, x, y, z, ground) : ground);
     }
   }
 }
