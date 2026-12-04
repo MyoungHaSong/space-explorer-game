@@ -95,9 +95,9 @@ export function createBackdrop(seed, opts = {}) {
     palette,
     nebula: cachedNebula(hashSeed(seed, 3), opts.w ?? 480, opts.h ?? 300, palette),
     layers: [
-      { depth: 0.04, stars: makeStarLayer(rng, 260, 0.4, 1.0, [230, 235, 255]) },
-      { depth: 0.12, stars: makeStarLayer(rng, 120, 0.7, 1.5, [240, 240, 255]) },
-      { depth: 0.3, stars: makeStarLayer(rng, 45, 1.1, 2.2, [255, 255, 255]) },
+      { depth: 0.04, stars: makeStarLayer(rng, 620, 0.6, 1.3, [230, 235, 255]) },
+      { depth: 0.12, stars: makeStarLayer(rng, 220, 0.7, 1.5, [240, 240, 255]) },
+      { depth: 0.3, stars: makeStarLayer(rng, 60, 1.1, 2.4, [255, 255, 255]) },
     ],
   };
 }
@@ -112,7 +112,7 @@ export function drawBackdrop(ctx, bd, camX, camY, w, h, t) {
 
   const nw = Math.max(w, h * 1.6) * 1.5, nh = nw / 1.6;
   const ox = (-(camX * 0.03) % nw + nw) % nw, oy = (-(camY * 0.03) % nh + nh) % nh;
-  ctx.globalAlpha = 0.9;
+  ctx.globalAlpha = 1;
   for (let ix = -1; ix <= 1; ix++) {
     for (let iy = -1; iy <= 1; iy++) {
       const x = ox + ix * nw - (nw - w) / 2, y = oy + iy * nh - (nh - h) / 2;
@@ -132,6 +132,10 @@ export function drawBackdrop(ctx, bd, camX, camY, w, h, t) {
       ctx.fillStyle = rgba(s.c, a);
       ctx.fillRect(x, y, s.r, s.r);
       if (s.r > 1.8) {
+        ctx.fillStyle = rgba(s.c, a * 0.1);
+        ctx.beginPath();
+        ctx.arc(x + s.r / 2, y + s.r / 2, s.r * 2.6, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = rgba(s.c, a * 0.25);
         ctx.fillRect(x - s.r, y + s.r / 2 - 0.5, s.r * 3, 1);
         ctx.fillRect(x + s.r / 2 - 0.5, y - s.r, 1, s.r * 3);
