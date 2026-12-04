@@ -234,22 +234,22 @@ export function stageScreenshot(game, shot, seed) {
     const site = mode.sites.find((s) => s.kind === 'core') ?? mode.sites[0];
     // Drive the rover's path from the lander to the site so the fog shows where it went.
     const steps = 40;
+    const a = Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x);
     for (let i = 0; i <= steps; i++) {
       const x = mode.lander.x + (site.x - mode.lander.x) * (i / steps) + Math.sin(i / 5) * 40;
       const y = mode.lander.y + (site.y - mode.lander.y) * (i / steps) + Math.cos(i / 6) * 30;
       mode.revealFog(x, y, 230);
-      mode.tracks.push([x, y, Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x)]);
+      mode.tracks.push([x, y, a]);
     }
-    const a = Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x);
     // The rover waits inside survey reach, below and left of the core with its nose on it:
     // core, label and headlight all read, and the light stays clear of the title.
     const park = [-50, 34];
     mode.rover.x = site.x + park[0];
     mode.rover.y = site.y + park[1];
     mode.rover.angle = Math.atan2(-park[1], -park[0]);
-    // Rover and core a little above the middle of the frame, the tracks back to the lander behind.
-    mode.camera.x = mode.rover.x + 40 - Math.cos(a) * 60;
-    mode.camera.y = mode.rover.y + 40 - Math.sin(a) * 30;
+    // The camera starts on the rover, as it follows it in play.
+    mode.camera.x = mode.rover.x;
+    mode.camera.y = mode.rover.y;
     mode.toast = null;
     input.simulate('e', true);
     return;
