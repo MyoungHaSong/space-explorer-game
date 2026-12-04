@@ -181,14 +181,18 @@ export function drawLocationTitle(ctx, title, subtitle, w, s) {
   }
 }
 
-/** A sliding discovery banner above the bottom edge; toast = { title, text, color, t, life }. */
-export function drawToast(ctx, toast, w, h, s) {
+/**
+ * A sliding discovery banner above the bottom edge; toast = { title, text, color, t, life }.
+ * at = { cx, bottom, width } moves it off the screen's bottom centre when a screen keeps buttons there.
+ */
+export function drawToast(ctx, toast, w, h, s, at = {}) {
   if (!toast) return;
   const k = toast.t / toast.life;
   const appear = easeOutCubic(Math.min(1, toast.t * 3));
   const fade = k > 0.85 ? 1 - (k - 0.85) / 0.15 : 1;
-  const bw = Math.min(560 * s, w - 760 * s), bh = (toast.text ? 74 : 50) * s;
-  const x = w / 2 - bw / 2, y = h - bh - 26 * s + (1 - appear) * 30 * s;
+  const bw = Math.min(560 * s, at.width ?? w - 760 * s), bh = (toast.text ? 74 : 50) * s;
+  const cx = at.cx ?? w / 2;
+  const x = cx - bw / 2, y = h - bh - (at.bottom ?? 26 * s) + (1 - appear) * 30 * s;
   ctx.save();
   ctx.globalAlpha = fade * appear;
   panel(ctx, x, y, bw, bh, { fill: 'rgba(8,12,30,0.88)', edge: toast.color, corner: 12 });
@@ -203,11 +207,11 @@ export function drawToast(ctx, toast, w, h, s) {
   }
   ctx.textAlign = 'center';
   setFont(ctx, 20 * s, 800);
-  shadowText(ctx, toast.title, w / 2, y + 30 * s, toast.color, 10);
+  shadowText(ctx, toast.title, cx, y + 30 * s, toast.color, 10);
   if (toast.text) {
     setFont(ctx, 14 * s, 600);
     ctx.fillStyle = UI.text;
-    ctx.fillText(fitText(ctx, toast.text, bw - 30 * s), w / 2, y + 56 * s);
+    ctx.fillText(fitText(ctx, toast.text, bw - 30 * s), cx, y + 56 * s);
   }
   ctx.restore();
 }

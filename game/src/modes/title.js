@@ -36,7 +36,8 @@ export function createTitleMode(game, opts) {
     drawBackdrop(ctx, mode.backdrop, t * 10, t * 2, w, h, t);
     drawPlanet(ctx, giant, w * 0.74, h * 0.62, Math.min(w, h) * 0.3, -2.4);
     drawPlanet(ctx, moon, w * 0.52, h * 0.3, Math.min(w, h) * 0.06, -0.3);
-    drawMoth(ctx, w * 0.5 + Math.sin(t * 0.4) * 30 * s, h * 0.55 + Math.cos(t * 0.5) * 14 * s, -0.25, 3.2 * s, t, 0.6, 0.3);
+    // The Moth crosses the giant's night side, clear of the orders panel.
+    drawMoth(ctx, w * 0.6 + Math.sin(t * 0.4) * 30 * s, h * 0.78 + Math.cos(t * 0.5) * 14 * s, -0.25, 3.2 * s, t, 0.6, 0.3);
 
     setFont(ctx, 84 * s, 900);
     ctx.textAlign = 'left';
@@ -45,7 +46,7 @@ export function createTitleMode(game, opts) {
     shadowText(ctx, 'a survey of the Lantern Reach', 64 * s, 166 * s, UI.text, 12);
 
     const bx = 60 * s, by = 200 * s, bw = Math.min(560 * s, w * 0.48);
-    panel(ctx, bx, by, bw, 300 * s, { title: 'SURVEY ORDERS · SKIFF MOTH', titleSize: 14 * s });
+    panel(ctx, bx, by, bw, 250 * s, { title: 'SURVEY ORDERS · SKIFF MOTH', titleSize: 14 * s });
     let y = by + 54 * s;
     for (const [tag, text] of BRIEFING) {
       setFont(ctx, 13 * s, 800);
@@ -66,10 +67,10 @@ export function createTitleMode(game, opts) {
       ctx.fillText(line, bx + 90 * s, y);
       y += 30 * s;
     }
-    if (button(ctx, game.input, bx, by + 318 * s, 280 * s, 52 * s, 'LAUNCH THE MOTH  ▸', { color: UI.amber, size: 18 * s })) launch();
+    if (button(ctx, game.input, bx, by + 268 * s, 280 * s, 52 * s, 'LAUNCH THE MOTH  ▸', { color: UI.amber, size: 18 * s })) launch();
     setFont(ctx, 13 * s, 600);
     ctx.textAlign = 'left';
-    shadowText(ctx, `Enter or click to launch · survey seed ${seed}`, bx + 296 * s, by + 350 * s, UI.textDim);
+    shadowText(ctx, `Enter or click to launch · survey seed ${seed}`, bx + 296 * s, by + 300 * s, UI.textDim);
     setFont(ctx, 13 * s, 600);
     shadowText(ctx, CONTROLS, bx, h - 26 * s, UI.textDim);
   };

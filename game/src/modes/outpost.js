@@ -123,7 +123,9 @@ export function createOutpostMode(game, opts) {
 
     if (button(ctx, input, px, h - 60 * s, 220 * s, 42 * s, 'UNDOCK  (Esc)', { color: UI.teal })) undock();
     drawDiscoveryLog(ctx, survey, 14 * s, h - 14 * s - (40 + 24 * 6) * s, Math.min(px - 40 * s, 400 * s), 6, s);
-    drawToast(ctx, mode.toast, w, h, s);
+    // The banner sits beside the undock button, not over it.
+    const tx0 = px + 236 * s, tx1 = w - 14 * s;
+    drawToast(ctx, mode.toast, w, h, s, { cx: (tx0 + tx1) / 2, width: tx1 - tx0, bottom: 14 * s });
   };
 
   return mode;
