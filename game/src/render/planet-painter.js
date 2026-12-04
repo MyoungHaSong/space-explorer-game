@@ -174,6 +174,19 @@ export function drawPlanet(ctx, planet, x, y, r, lightAngle, opts = {}) {
     ctx.beginPath();
     ctx.arc(x, y, r + 0.5, 0, Math.PI * 2);
     ctx.fill();
+    // Day-side sheen toward the star; seas and ice catch a brighter, tighter glint.
+    const wet = planet.kind === 'ocean' || planet.kind === 'ice';
+    const hx = x + lx * r * 0.42, hy = y + ly * r * 0.42;
+    const sheen = ctx.createRadialGradient(hx, hy, 0, hx, hy, r * (wet ? 0.5 : 0.75));
+    sheen.addColorStop(0, `rgba(255,248,232,${wet ? 0.3 : 0.12})`);
+    sheen.addColorStop(1, 'rgba(255,248,232,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = sheen;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     if (def.atmo) {
       // Sunlit limb: brightest facing the star, fading out toward the terminator.
       const limb = ctx.createConicGradient(lightAngle - Math.PI, x, y);
