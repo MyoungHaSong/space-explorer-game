@@ -134,12 +134,17 @@ function drawRingHalf(ctx, planet, x, y, r, front) {
   if (front) ctx.rect(-r * 3, 0, r * 6, r * 3);
   else ctx.rect(-r * 3, -r * 3, r * 6, r * 3);
   ctx.clip();
-  for (let i = 0; i < 7; i++) {
-    const rr = r * (1.35 + i * 0.11);
+  // Fine ringlets of two tints with a dark division two thirds of the way out.
+  const light = mixColor(pal[2], [255, 255, 255], 0.35), dusky = mixColor(pal[1], pal[2], 0.5);
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    if (i === 10 || i === 11) continue;
+    const rr = r * (1.32 + i * 0.045);
+    const k = ((i * 37 + (planet.seed ?? 0)) % 7) / 7;
     ctx.beginPath();
     ctx.ellipse(0, 0, rr, rr * 0.28, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = rgba(mixColor(pal[2], [255, 255, 255], 0.3), 0.18 + 0.16 * ((i * 37) % 5) / 5);
-    ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.strokeStyle = rgba(i % 3 === 1 ? dusky : light, (i < 10 ? 0.3 : 0.18) + 0.25 * k);
+    ctx.lineWidth = Math.max(1, r * 0.042);
     ctx.stroke();
   }
   ctx.restore();
