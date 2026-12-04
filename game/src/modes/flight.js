@@ -630,6 +630,52 @@ export function createFlightMode(game, opts = {}) {
     }
   }
 
+  /**
+   * The scan maps the world from its north pole down as it runs: the mapped part carries a turning
+   * grid of meridians and parallels, and a bright sweep band marks how far the scan has come.
+   */
+  function drawScanMapping(ctx, tx, ty, tr, prog, t) {
+    const sy = ty - tr + prog * tr * 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.rect(tx - tr, ty - tr, tr * 2, sy - (ty - tr));
+    ctx.clip();
+    ctx.fillStyle = 'rgba(111,247,216,0.08)';
+    ctx.fillRect(tx - tr, ty - tr, tr * 2, tr * 2);
+    ctx.strokeStyle = 'rgba(140,255,228,0.32)';
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 6; k++) {
+      const rx = tr * Math.abs(Math.cos(((k / 6 + t * 0.04) % 1) * Math.PI));
+      ctx.beginPath();
+      ctx.ellipse(tx, ty, Math.max(0.5, rx), tr, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let j = -3; j <= 3; j++) {
+      const y = ty + (tr * j) / 4;
+      const half = Math.sqrt(Math.max(0, tr * tr - (y - ty) ** 2));
+      ctx.beginPath();
+      ctx.moveTo(tx - half, y);
+      ctx.lineTo(tx + half, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+    ctx.clip();
+    const band = ctx.createLinearGradient(0, sy - 16, 0, sy);
+    band.addColorStop(0, 'rgba(111,247,216,0)');
+    band.addColorStop(1, 'rgba(111,247,216,0.4)');
+    ctx.fillStyle = band;
+    ctx.fillRect(tx - tr, sy - 16, tr * 2, 16);
+    ctx.fillStyle = 'rgba(210,255,244,0.85)';
+    ctx.fillRect(tx - tr, sy - 1, tr * 2, 2);
+    ctx.restore();
+  }
+
   function drawScanBeam(ctx, shx, shy, t, s) {
     const tgt = mode.scan.target;
     if (!tgt) return;
@@ -662,17 +708,7 @@ export function createFlightMode(game, opts = {}) {
         ctx.stroke();
       }
       ctx.restore();
-      // Sweep line over the target.
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(tx, ty, tr, 0, Math.PI * 2);
-      ctx.clip();
-      const sy = ty - tr + ((t * 1.3) % 1) * tr * 2;
-      ctx.fillStyle = 'rgba(111,247,216,0.35)';
-      ctx.fillRect(tx - tr, sy, tr * 2, 2.5);
-      ctx.fillStyle = 'rgba(111,247,216,0.08)';
-      ctx.fillRect(tx - tr, ty - tr, tr * 2, tr * 2);
-      ctx.restore();
+      drawScanMapping(ctx, tx, ty, tr, prog, t);
     }
     ctx.strokeStyle = 'rgba(111,247,216,0.25)';
     ctx.lineWidth = 3;
