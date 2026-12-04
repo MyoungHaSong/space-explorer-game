@@ -536,8 +536,9 @@ export function createFlightMode(game, opts = {}) {
     let name, sub, color;
     if (b.kind === 'planet') {
       const p = b.body;
-      name = p.scanned ? p.name : 'Unsurveyed world';
-      sub = p.scanned ? `${PLANET_KINDS[p.kind].label}${p.kind === 'gas' ? ` · fuel ${Math.round(p.skimReserve)}` : ''}${p.features.includes('core') && !survey.sector.cores[p.coreIndex].found ? ' · ECHO CORE' : ''}` : 'scan to survey';
+      // The chart already named it; what the scan adds is its kind and what lies on it.
+      name = p.name;
+      sub = p.scanned ? `${PLANET_KINDS[p.kind].label}${p.kind === 'gas' ? ` · fuel ${Math.round(p.skimReserve)}` : ''}${p.features.includes('core') && !survey.sector.cores[p.coreIndex].found ? ' · ECHO CORE' : ''}` : 'unsurveyed · scan to learn more';
       color = p.features.includes('core') && p.scanned ? '#7fffe0' : p.scanned ? UI.text : UI.amber;
     } else if (b.kind === 'station') {
       name = b.body.name; sub = 'fuel · repairs · upgrades'; color = UI.amber;
@@ -551,7 +552,9 @@ export function createFlightMode(game, opts = {}) {
     setFont(ctx, 13 * s, 700);
     half = Math.max(half, ctx.measureText(name).width / 2) + 8 * s;
     const lx = Math.min(game.w - half, Math.max(half, sx));
-    const ly = Math.min(game.h - 22 * s, sy + rr + 20 * s);
+    // Below the scan ring (radius + 14) when this world is the scan target.
+    const targeted = mode.scan.target && mode.scan.target.body === b.body;
+    const ly = Math.min(game.h - 22 * s, sy + rr + (targeted ? 34 : 20) * s);
     shadowText(ctx, name, lx, ly, color);
     setFont(ctx, 11 * s, 600);
     shadowText(ctx, sub, lx, ly + 15 * s, UI.textDim);
