@@ -85,6 +85,33 @@ export function createChartMode(game, opts = {}) {
     ageLog(survey, dt);
   };
 
+  /** The Tide's mist: a tile of soft noise painted once and stretched over the swallowed region. */
+  function tideMist() {
+    if (mode.mist) return mode.mist;
+    const mw = 160, mh = 240;
+    const c = document.createElement('canvas');
+    c.width = mw;
+    c.height = mh;
+    const mctx = c.getContext('2d');
+    const img = mctx.createImageData(mw, mh);
+    for (let y = 0; y < mh; y++) {
+      for (let x = 0; x < mw; x++) {
+        // Cross-faded with its copy one tile to the left, so drifting tiles join without a seam.
+        const f = x / mw;
+        // (Both samples sit 40 noise cells in, clear of the origin.)
+        const v = fbm2(31, x / 34 + 40, y / 34, 4) * (1 - f) + fbm2(31, (x - mw) / 34 + 40, y / 34, 4) * f;
+        const o = (y * mw + x) * 4;
+        img.data[o] = 200;
+        img.data[o + 1] = 190;
+        img.data[o + 2] = 245;
+        img.data[o + 3] = Math.max(0, Math.min(255, (v - 0.42) * 520));
+      }
+    }
+    mctx.putImageData(img, 0, 0);
+    mode.mist = c;
+    return c;
+  }
+
   function drawTide(ctx, L, h) {
     const front = tideFrontX(survey.day);
     if (front <= -200) return;
@@ -101,8 +128,8 @@ export function createChartMode(game, opts = {}) {
     ctx.rect(L.ox, top, SECTOR_W * L.k, bottom - top);
     ctx.clip();
     const g = ctx.createLinearGradient(L.ox + (front - 500) * L.k, 0, L.ox + front * L.k, 0);
-    g.addColorStop(0, 'rgba(225,215,255,0.55)');
-    g.addColorStop(1, 'rgba(225,215,255,0.18)');
+    g.addColorStop(0, 'rgba(225,215,255,0.5)');
+    g.addColorStop(1, 'rgba(225,215,255,0.1)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(L.ox, top);
@@ -110,6 +137,22 @@ export function createChartMode(game, opts = {}) {
     ctx.lineTo(L.ox, bottom + 12);
     ctx.closePath();
     ctx.fill();
+    // Inside the front: drifting pale mist, so the Tide reads as a fog eating the stars.
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = 0.75;
+    ctx.globalCompositeOperation = 'lighter';
+    const mist = tideMist();
+    const tw = mist.width * 2;
+    const drift = (t * 6) % tw;
+    for (let mx = L.ox - drift; mx < L.ox + front * L.k + 40; mx += tw) ctx.drawImage(mist, mx, top, tw, bottom - top + 12);
+    ctx.restore();
+    // A wide soft glow along the front before its bright edge line.
+    ctx.strokeStyle = 'rgba(225,212,255,0.16)';
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x - 8, y) : ctx.moveTo(x - 8, y)));
+    ctx.stroke();
     ctx.strokeStyle = 'rgba(245,240,255,0.9)';
     ctx.shadowColor = 'rgba(220,200,255,1)';
     ctx.shadowBlur = 18;
