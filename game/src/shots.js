@@ -60,7 +60,8 @@ function midRunSurvey(seed) {
 
 /** Locates the next unfound Echo Core as a rumour or an inscription would: its star goes on the chart with its mark. */
 function pinpointNextCore(survey) {
-  const core = survey.sector.cores.find((c) => !c.found);
+  // A core at the star the Moth is at would hide its marker; a rumour points somewhere else.
+  const core = survey.sector.cores.find((c) => !c.found && c.starId !== survey.starId) ?? survey.sector.cores.find((c) => !c.found);
   if (!core) return;
   core.pinpointed = true;
   const cs = survey.sector.stars[core.starId];
@@ -152,6 +153,9 @@ export function stageScreenshot(game, shot, seed) {
   }
 
   if (shot === 'chart') {
+    // Later in the same run: five more jumps east, so the Tide has swallowed the first stars of the route.
+    playForward(survey, 5);
+    survey.fuel = Math.round(stats(survey).fuelMax * 0.58);
     game.setMode('chart', {});
     const here = currentStar(survey);
     const reach = survey.sector.stars.filter((s) => !s.visited && jumpBlocker(survey, s) === null).sort((a, b) => b.x - a.x);

@@ -107,7 +107,10 @@ export function button(ctx, input, x, y, w, h, label, opts = {}) {
     fill: !enabled ? 'rgba(30,32,48,0.7)' : hover ? 'rgba(255,196,107,0.22)' : 'rgba(18,22,48,0.85)',
     edge: enabled ? (hover ? UI.amber : UI.panelEdge) : 'rgba(255,255,255,0.15)',
   });
-  setFont(ctx, opts.size ?? 15, 700);
+  // A long label shrinks until it fits inside the button's edge.
+  let size = opts.size ?? 15;
+  setFont(ctx, size, 700);
+  while (size > 9 && ctx.measureText(label).width > w - 20) setFont(ctx, --size, 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = enabled ? (opts.color ?? UI.text) : 'rgba(255,255,255,0.35)';

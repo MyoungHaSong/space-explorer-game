@@ -303,7 +303,8 @@ export function createChartMode(game, opts = {}) {
         ctx.fillStyle = '#fff3cf';
         ctx.fillRect(x + 8.5 * s, y - 10 * s, 3 * s, 3 * s);
       }
-      if (star.coreIndex !== undefined && sector.cores[star.coreIndex].pinpointed && !sector.cores[star.coreIndex].found) {
+      const coreMarked = star.coreIndex !== undefined && sector.cores[star.coreIndex].pinpointed && !sector.cores[star.coreIndex].found;
+      if (coreMarked) {
         const pr = (12 + Math.sin(mode.time * 4) * 2) * s;
         ctx.strokeStyle = '#7fffe0';
         ctx.lineWidth = 2;
@@ -316,23 +317,38 @@ export function createChartMode(game, opts = {}) {
         setFont(ctx, 11 * s, 600);
         shadowText(ctx, star.name, x, y + 26 * s, UI.text);
       }
-      if (star.visited || star === mode.hover || star === mode.selected || star.outpost) {
+      // A marked core star already carries its name under the diamond.
+      if (!coreMarked && (star.visited || star === mode.hover || star === mode.selected || star.outpost)) {
         setFont(ctx, 11 * s, 600);
         ctx.textAlign = 'center';
         shadowText(ctx, star.name, x, y + 18 * s, star.visited ? UI.text : UI.textDim);
       }
     }
 
-    // The Moth's position.
+    // The Moth's position: a pulsing ring on its star and the skiff's arrow above it, dark-edged so
+    // it reads over an orange star.
+    const pulse = (13 + Math.sin(mode.time * 3) * 2) * s;
+    ctx.strokeStyle = UI.amber;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hx, hy, pulse, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.save();
-    ctx.translate(hx, hy);
+    ctx.translate(hx, hy - 26 * s);
+    ctx.rotate(Math.PI);
     ctx.fillStyle = UI.amber;
+    ctx.strokeStyle = 'rgba(10,8,24,0.9)';
+    ctx.lineWidth = 2.5;
     ctx.shadowColor = UI.amber;
     ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.moveTo(0, -11 * s); ctx.lineTo(8 * s, 6 * s); ctx.lineTo(0, 2 * s); ctx.lineTo(-8 * s, 6 * s); ctx.closePath();
+    ctx.moveTo(0, -9 * s); ctx.lineTo(7 * s, 6 * s); ctx.lineTo(0, 2 * s); ctx.lineTo(-7 * s, 6 * s); ctx.closePath();
+    ctx.stroke();
     ctx.fill();
     ctx.restore();
+    setFont(ctx, 11 * s, 800);
+    ctx.textAlign = 'center';
+    shadowText(ctx, 'MOTH', hx, hy - 38 * s, UI.amber);
 
     if (mode.warp) drawWarp(ctx, w, h);
     drawStatusPanel(ctx, survey, s, mode.time);
