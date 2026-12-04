@@ -201,6 +201,7 @@ export function createFlightMode(game, opts = {}) {
       const got = cometYield(c, Math.hypot(target.x, target.y), Math.max(0, stats(survey).fuelMax - survey.fuel));
       survey.fuel += got.fuel;
       survey.credits += got.marks;
+      survey.stats.samples++;
       const ice = got.fuel > 0 ? `+${got.fuel} fuel ice` : 'tanks already full';
       addLog(survey, 'fuel', `${c.name}: coma sampled, ${ice}`, got.marks);
       emitBurst(p, target.x, target.y, [170, 225, 255], 36, 160);
