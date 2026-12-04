@@ -4,6 +4,8 @@
 import { createRng, hashSeed, clamp, dist } from '../core/random.js';
 import { STAR_CLASSES, senseAround } from '../world/sector.js';
 import { drawBeltRock } from '../render/belt-art.js';
+import { makeComet, cometPosition, advanceComet, cometTailLength, cometYield } from '../world/comets.js';
+import { drawComet, drawCometOrbit } from '../render/comet-art.js';
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
 import { stats, currentStar, completeScan, addLog, passDays, checkEndings, declareVictory, nextObjective } from '../world/survey.js';
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
@@ -51,6 +53,7 @@ export function createFlightMode(game, opts = {}) {
   const isGate = star.special === 'gate';
   const st0 = stats(survey);
   const ship = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, thrust: 0 };
+  if (!('comet' in star)) star.comet = makeComet(star);
   if (opts.from) {
     const [px, py] = opts.from.kind === 'planet' ? planetPosition(opts.from.body) : [Math.cos(opts.from.body.angle) * opts.from.body.orbit, Math.sin(opts.from.body.angle) * opts.from.body.orbit];
     const out = Math.atan2(py, px);
@@ -100,6 +103,10 @@ export function createFlightMode(game, opts = {}) {
     });
     if (star.station) list.push({ kind: 'station', body: star.station, x: Math.cos(star.station.angle) * star.station.orbit, y: Math.sin(star.station.angle) * star.station.orbit, r: 30 });
     if (star.derelict) list.push({ kind: 'derelict', body: star.derelict, x: Math.cos(star.derelict.angle) * star.derelict.orbit, y: Math.sin(star.derelict.angle) * star.derelict.orbit, r: 22 });
+    if (star.comet) {
+      const [x, y] = cometPosition(star.comet);
+      list.push({ kind: 'comet', body: star.comet, x, y, r: 20 });
+    }
     return list;
   };
 
@@ -147,7 +154,7 @@ export function createFlightMode(game, opts = {}) {
 
   function scannable(b) {
     if (b.kind === 'planet') return !b.body.scanned;
-    if (b.kind === 'derelict') return !b.body.scanned;
+    if (b.kind === 'derelict' || b.kind === 'comet') return !b.body.scanned;
     return false;
   }
 
@@ -188,6 +195,18 @@ export function createFlightMode(game, opts = {}) {
       emitText(p, target.x, target.y - 40, '+35 ⟡', UI.amber);
       mode.toast = makeToast(`DERELICT DATA: ${d.name.toUpperCase()}`, `Nav log decoded: ${charted} distant stars added to the chart`, '#ffb3e0', 4.5);
       game.audio.discovery(false);
+    } else if (target.kind === 'comet') {
+      const c = target.body;
+      c.scanned = true;
+      const got = cometYield(c, Math.hypot(target.x, target.y), Math.max(0, stats(survey).fuelMax - survey.fuel));
+      survey.fuel += got.fuel;
+      survey.credits += got.marks;
+      const ice = got.fuel > 0 ? `+${got.fuel} fuel ice` : 'tanks already full';
+      addLog(survey, 'fuel', `${c.name}: coma sampled, ${ice}`, got.marks);
+      emitBurst(p, target.x, target.y, [170, 225, 255], 36, 160);
+      emitText(p, target.x, target.y - 40, got.fuel > 0 ? `+${got.fuel} fuel` : `+${got.marks} ⟡`, '#8fd8ff');
+      mode.toast = makeToast(`COMET SAMPLED: ${c.name.toUpperCase()}`, `Coma ice: ${ice}, +${got.marks} marks`, '#8fd8ff', 4.5);
+      game.audio.discovery(false);
     }
   }
 
@@ -210,6 +229,7 @@ export function createFlightMode(game, opts = {}) {
       for (const p of star.planets) p.angle += p.angularSpeed * dt;
       if (star.station) star.station.angle += (6 / Math.pow(star.station.orbit, 1.1)) * dt;
       if (star.derelict) star.derelict.angle += (3 / Math.pow(star.derelict.orbit, 1.1)) * dt;
+      if (star.comet) advanceComet(star.comet, dt);
       for (const r of mode.belt) { r.angle += r.speed * dt; r.spin += dt * 0.6; }
       passDays(survey, dt / DAY_SECONDS);
     }
@@ -441,8 +461,9 @@ export function createFlightMode(game, opts = {}) {
 
     // Orbits and the gravity well (the jump limit).
     ctx.lineWidth = 1;
+    if (star.comet) drawCometOrbit(ctx, star.comet, mode.toScreen);
     for (const b of list) {
-      if (b.kind === 'derelict') continue;
+      if (b.kind === 'derelict' || b.kind === 'comet') continue;
       const orbit = b.body.orbit;
       ctx.strokeStyle = b.kind === 'station' ? 'rgba(255,196,107,0.16)' : 'rgba(170,190,255,0.14)';
       ctx.beginPath();
@@ -515,6 +536,7 @@ export function createFlightMode(game, opts = {}) {
           ctx.setLineDash([]);
         }
       } else if (b.kind === 'station') drawStation(ctx, sx, sy, Math.max(0.6, z * 1.1), t);
+      else if (b.kind === 'comet') drawComet(ctx, sx, sy, Math.atan2(b.y, b.x), cometTailLength(b.body, Math.hypot(b.x, b.y)) * z, Math.max(6, 11 * z), t, b.body.scanned);
       else drawDerelict(ctx, sx, sy, Math.max(0.8, z * 1.3), t, b.body.scanned);
       // A body whose centre is off screen is named by its edge marker instead (same bounds as drawOffscreenMarkers).
       if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) drawBodyLabel(ctx, b, sx, sy, rr, s);
@@ -601,6 +623,8 @@ export function createFlightMode(game, opts = {}) {
       color = p.features.includes('core') && p.scanned ? '#7fffe0' : p.scanned ? UI.text : UI.amber;
     } else if (b.kind === 'station') {
       name = b.body.name; sub = 'fuel · repairs · upgrades'; color = UI.amber;
+    } else if (b.kind === 'comet') {
+      name = b.body.name; sub = b.body.scanned ? 'coma sampled' : 'scan the coma for fuel ice'; color = '#8fd8ff';
     } else {
       name = b.body.name; sub = b.body.scanned ? 'data recovered' : 'scan for its nav log'; color = '#ffb3e0';
     }
@@ -730,6 +754,7 @@ export function createFlightMode(game, opts = {}) {
   function drawOffscreenMarkers(ctx, list, s) {
     const { w, h } = game;
     const margin = 40 * s;
+    const marks = [];
     for (const b of list) {
       const [sx, sy] = mode.toScreen(b.x, b.y);
       if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) continue;
@@ -738,23 +763,41 @@ export function createFlightMode(game, opts = {}) {
       let ey = clamp(h / 2 + Math.sin(a) * h, margin + 200 * s, h - margin);
       // Bottom corners belong to the prompt list (left) and the system map (right): ride up the side edge instead.
       if (ex < 345 * s || ex > w - 230 * s) ey = Math.min(ey, h - 240 * s);
-      const important = b.kind === 'station' || (b.kind === 'planet' && !b.body.scanned) || (b.kind === 'planet' && b.body.features.includes('core'));
+      const important = b.kind === 'station' || (b.kind === 'comet' && !b.body.scanned) || (b.kind === 'planet' && !b.body.scanned) || (b.kind === 'planet' && b.body.features.includes('core'));
+      marks.push({ b, a, ex, ey, important, d: Math.round(dist(ship.x, ship.y, b.x, b.y)) });
+    }
+    // Arrows that land within 44 px merge (the nearest important body is named, "+n" counts the rest);
+    // a label steps toward the middle of the screen until it clears the labels already drawn.
+    const groups = [];
+    marks.sort((p, q) => (q.important - p.important) || (p.d - q.d));
+    for (const m of marks) {
+      const near = groups.find((g) => Math.hypot(g.ex - m.ex, g.ey - m.ey) < 44 * s);
+      if (near) near.more += 1;
+      else groups.push({ ...m, more: 0 });
+    }
+    const lineH = 16 * s;
+    const placed = [];
+    setFont(ctx, 11 * s, 600);
+    ctx.textAlign = 'center';
+    for (const g of groups) {
       ctx.save();
-      ctx.translate(ex, ey);
-      ctx.rotate(a);
-      ctx.fillStyle = important ? UI.amber : 'rgba(200,210,255,0.5)';
+      ctx.translate(g.ex, g.ey);
+      ctx.rotate(g.a);
+      ctx.fillStyle = g.important ? UI.amber : 'rgba(200,210,255,0.5)';
       ctx.beginPath();
       ctx.moveTo(10 * s, 0); ctx.lineTo(-6 * s, -7 * s); ctx.lineTo(-6 * s, 7 * s); ctx.closePath();
       ctx.fill();
       ctx.restore();
-      if (important) {
-        setFont(ctx, 11 * s, 600);
-        ctx.textAlign = 'center';
-        const d = Math.round(dist(ship.x, ship.y, b.x, b.y));
-        const label = `${b.body.name}${b.kind === 'planet' && !b.body.scanned ? ' (unsurveyed)' : ''} · ${d}`;
-        const half = ctx.measureText(label).width / 2 + 6 * s;
-        shadowText(ctx, label, clamp(ex - Math.cos(a) * 30 * s, half, w - half), ey - Math.sin(a) * 22 * s, UI.text);
-      }
+      if (!g.important) continue;
+      const label = `${g.b.body.name}${g.b.kind === 'planet' && !g.b.body.scanned ? ' (unsurveyed)' : ''} · ${g.d}${g.more ? `  (+${g.more})` : ''}`;
+      const half = ctx.measureText(label).width / 2 + 6 * s;
+      const lx = clamp(g.ex - Math.cos(g.a) * 30 * s, half, w - half);
+      let ly = g.ey - Math.sin(g.a) * 22 * s;
+      const step = g.ey > h / 2 ? -lineH : lineH;
+      const hits = () => placed.some((r) => Math.abs(r.x - lx) < r.half + half && Math.abs(r.y - ly) < lineH);
+      for (let k = 0; k < 10 && hits(); k++) ly += step;
+      placed.push({ x: lx, y: ly, half });
+      shadowText(ctx, label, lx, ly, UI.text);
     }
   }
 
@@ -784,7 +827,7 @@ export function createFlightMode(game, opts = {}) {
     ctx.fill();
     for (const b of list) {
       const px = cx + b.x * k, py = cy + b.y * k;
-      ctx.fillStyle = b.kind === 'station' ? UI.amber : b.kind === 'derelict' ? '#ffb3e0'
+      ctx.fillStyle = b.kind === 'station' ? UI.amber : b.kind === 'derelict' ? '#ffb3e0' : b.kind === 'comet' ? '#8fd8ff'
         : b.body.features.includes('core') && b.body.scanned ? '#7fffe0' : b.body.scanned ? '#9fb4ff' : '#ffffff';
       ctx.beginPath();
       ctx.arc(px, py, (b.kind === 'planet' ? (b.body.kind === 'gas' ? 4 : 3) : 2.5) * s, 0, Math.PI * 2);

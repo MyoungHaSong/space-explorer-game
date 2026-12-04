@@ -4,6 +4,24 @@
 
 import { createSurvey, currentStar, completeScan, performJump, jumpBlocker, collectSite, stats, buyUpgrade, declareVictory } from './world/survey.js';
 import { FEATURES, PLANET_KINDS } from './world/planets.js';
+import { makeComet } from './world/comets.js';
+
+/** Where the cover's comet rounds its star, in screen pixels of the 1280x800 shot. */
+const COMET_AT = [385, 150];
+
+/**
+ * Swings a comet's orbit so that, `lead` seconds from now, it rounds the star at its perihelion
+ * at world point (hx, hy), its tails at their longest.
+ */
+function cometAtPerihelion(star, hx, hy, lead) {
+  const c = star.comet ?? (star.comet = makeComet(star, true));
+  const q = Math.hypot(hx, hy);
+  const aph = Math.max(star.systemRadius * 1.1, q * 3);
+  c.a = (q + aph) / 2;
+  c.e = (aph - q) / (aph + q);
+  c.omega = Math.atan2(hy, hx);
+  c.anomaly = Math.PI * 2 - Math.abs(c.motion) * lead;
+}
 
 /** Flies an eastward survey for a number of jumps, scanning every world on the way. */
 function playForward(survey, jumps) {
@@ -174,6 +192,9 @@ export function stageScreenshot(game, shot, seed) {
       p.angle = nearestClear(p, 120, 250) ?? nearestClear(p, 30, 200) ?? p.angle;
       taken.push([p, screenAt(p, p.angle, cams[1])]);
     }
+    // A comet rounding the star in the open sky between the star and the scanned world.
+    const [cx, cy] = [(cams[0][0] + cams[1][0]) / 2, (cams[0][1] + cams[1][1]) / 2];
+    cometAtPerihelion(star, cx + (COMET_AT[0] - game.w / 2) / z, cy + (COMET_AT[1] - game.h / 2) / z, 1.1);
     const scanned = star.planets.find((p) => p !== target && p.scanned);
     if (scanned) {
       mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: [PLANET_KINDS[scanned.kind].label, ...scanned.features.map((f) => FEATURES[f].label)].join(' · '), color: '#6ff7d8', t: 0.6, life: 60, planet: scanned };

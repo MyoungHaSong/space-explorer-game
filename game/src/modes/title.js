@@ -46,7 +46,7 @@ export function createTitleMode(game, opts) {
     shadowText(ctx, 'a survey of the Lantern Reach', 64 * s, 166 * s, UI.text, 12);
 
     const bx = 60 * s, by = 200 * s, bw = Math.min(560 * s, w * 0.48);
-    panel(ctx, bx, by, bw, 250 * s, { title: 'SURVEY ORDERS · SKIFF MOTH', titleSize: 14 * s });
+    panel(ctx, bx, by, bw, 250 * s, { title: 'SURVEY ORDERS · SKIFF MOTH', titleSize: 14 * s, fill: 'rgba(10,13,32,0.94)' });
     let y = by + 54 * s;
     for (const [tag, text] of BRIEFING) {
       setFont(ctx, 13 * s, 800);
