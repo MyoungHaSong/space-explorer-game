@@ -90,6 +90,16 @@ export function stageScreenshot(game, shot, seed) {
     const target = star.planets.find((p) => p.kind !== 'gas') ?? star.planets[0];
     target.scanned = false;
     survey.codexPlanets = survey.codexPlanets.filter((id) => id !== target.id);
+    // A world not yet scanned still holds its Echo Core: the core aboard is another one, and this
+    // system's core stays where the ruins located it, the next step the HUD names.
+    const held = survey.sector.cores.find((c) => c.found && c.planetId === target.id);
+    if (held) {
+      held.found = false;
+      survey.coresHeld = survey.coresHeld.filter((i) => i !== held.index);
+      target.sitesTaken = target.sitesTaken.filter((id) => !id.startsWith('core-'));
+      const other = survey.sector.cores.find((c) => !c.found && c !== held);
+      if (other) recoverCore(survey, other.index);
+    }
     // The log keeps no line about the world being scanned, so it and the prompt agree it is new.
     survey.log = survey.log.filter((e) => !e.text.includes(target.name));
     const giant = star.planets.find((p) => p !== target && p.rings) ?? star.planets.find((p) => p !== target && p.kind === 'gas');

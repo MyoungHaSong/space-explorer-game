@@ -4,10 +4,10 @@
 
 import { createRng, hashSeed, fbm2, clamp, dist } from '../core/random.js';
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
-import { stats, collectSite, addLog, passDays, checkEndings } from '../world/survey.js';
+import { stats, collectSite, addLog, passDays, checkEndings, nextObjective } from '../world/survey.js';
 import { drawRover, drawLander } from '../render/craft-art.js';
 import { createParticles, emitSpark, emitBurst, emitText, updateParticles, drawParticles } from '../render/particles.js';
-import { drawStatusPanel, drawDiscoveryLog, drawPrompts, drawLocationTitle, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
+import { drawStatusPanel, drawDiscoveryLog, drawPrompts, drawLocationTitle, drawObjective, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
 import { UI, rgba, mixColor, setFont, shadowText, panel } from '../render/draw-kit.js';
 
 const WORLD_W = 2400;
@@ -429,6 +429,7 @@ export function createSurfaceMode(game, opts) {
     drawDiscoveryLog(ctx, survey, w - logW - 14 * s, 14 * s, logW, 6, s);
     drawSiteList(ctx, w - 284 * s, h - 14 * s, 270 * s, s);
     drawLocationTitle(ctx, planet.name, `${def.label} · surface survey · day ${Math.floor(survey.day)}`, w, s);
+    drawObjective(ctx, nextObjective(survey, planet), 14 * s, 228 * s, 292 * s, s, t);
     const prompts = [['W A S D / LMB', 'drive the rover', false]];
     if (mode.near) prompts.push(['E (hold)', `survey ${SITE_STYLE[mode.near.kind].label}`, true]);
     if (mode.atLander) prompts.push(['L', 'lift off to orbit', true]);

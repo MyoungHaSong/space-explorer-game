@@ -4,12 +4,12 @@
 import { createRng, hashSeed, clamp, dist } from '../core/random.js';
 import { STAR_CLASSES, senseAround } from '../world/sector.js';
 import { PLANET_KINDS, FEATURES } from '../world/planets.js';
-import { stats, currentStar, completeScan, addLog, passDays, checkEndings, declareVictory } from '../world/survey.js';
+import { stats, currentStar, completeScan, addLog, passDays, checkEndings, declareVictory, nextObjective } from '../world/survey.js';
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
 import { drawPlanet, drawStar, drawGate } from '../render/planet-painter.js';
 import { drawMoth, drawStation, drawDerelict } from '../render/craft-art.js';
 import { createParticles, emitSpark, emitBurst, emitRing, emitText, updateParticles, drawParticles } from '../render/particles.js';
-import { drawStatusPanel, drawDiscoveryLog, drawPrompts, drawLocationTitle, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
+import { drawStatusPanel, drawDiscoveryLog, drawPrompts, drawLocationTitle, drawObjective, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
 import { UI, rgba, setFont, shadowText, panel } from '../render/draw-kit.js';
 
 const THRUST = 130;
@@ -544,6 +544,7 @@ export function createFlightMode(game, opts = {}) {
     drawDiscoveryLog(ctx, survey, w - logW - 14 * s, 14 * s, logW, 7, s);
     drawMinimap(ctx, list, w - 214 * s, h - 214 * s, 200 * s, s);
     drawLocationTitle(ctx, star.name, `${cls.label} · day ${Math.floor(survey.day)} · speed ${Math.round(Math.hypot(ship.vx, ship.vy))}`, w, s);
+    drawObjective(ctx, nextObjective(survey), 14 * s, 200 * s, 292 * s, s, t);
     drawPrompts(ctx, promptList(), s, h);
     drawToast(ctx, mode.toast, w, h, s);
   };

@@ -1,7 +1,7 @@
 // The Moth's instruments: stores and Tide panel, Echo Core slots, the discovery log,
 // key prompts, location title and discovery banners. Shared by every mode.
 
-import { UI, panel, gauge, setFont, shadowText, logIcon, logColor, easeOutCubic, wrapText } from './draw-kit.js';
+import { UI, rgba, panel, gauge, setFont, shadowText, logIcon, logColor, easeOutCubic, wrapText } from './draw-kit.js';
 import { stats, tideDistance } from '../world/survey.js';
 import { CORE_COUNT } from '../world/sector.js';
 
@@ -179,6 +179,39 @@ export function drawLocationTitle(ctx, title, subtitle, w, s) {
     setFont(ctx, 13 * s, 600);
     shadowText(ctx, subtitle, w / 2, 54 * s, UI.textDim, 8);
   }
+}
+
+/**
+ * The next step of the survey on a plate under the stores panel (x, y, width w): a NEXT tag and
+ * the step wrapped to three lines at most. objective = { text, urgent }.
+ */
+export function drawObjective(ctx, objective, x, y, w, s, t) {
+  const color = objective.urgent ? UI.danger : '#7fffe0';
+  const tag = 44 * s;
+  setFont(ctx, 13 * s, 700);
+  const lines = wrapText(ctx, objective.text, w - tag - 26 * s).slice(0, 3);
+  const ph = (14 + lines.length * 17) * s;
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,10,28,0.78)';
+  ctx.strokeStyle = rgba(objective.urgent ? [255, 110, 110] : [127, 255, 224], 0.45 + 0.2 * Math.sin(t * 2.5));
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, ph, 5 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x + 7 * s, y + 7 * s, tag, 18 * s, 3 * s);
+  ctx.fill();
+  setFont(ctx, 11 * s, 800);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#0a0c1e';
+  ctx.fillText('NEXT', x + 7 * s + tag / 2, y + 20 * s);
+  setFont(ctx, 13 * s, 700);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = color;
+  lines.forEach((l, i) => ctx.fillText(l, x + tag + 16 * s, y + 21 * s + i * 17 * s));
+  ctx.restore();
 }
 
 /**

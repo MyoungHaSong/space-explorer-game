@@ -82,6 +82,33 @@ export function tideDistance(survey) {
   return currentStar(survey).x - tideFrontX(survey.day);
 }
 
+/**
+ * The survey's next step in one line, for the HUD: where the latest discoveries point.
+ * `landedOn` is the world the rover is on, if any. Returns { text, urgent }.
+ */
+export function nextObjective(survey, landedOn = null) {
+  const here = currentStar(survey);
+  const { sector } = survey;
+  const gap = tideDistance(survey);
+  if (gap < 250) return { text: `The Tide is ${Math.round(gap)} ly behind: jump east`, urgent: true };
+  if (survey.coresHeld.length >= CORE_COUNT) {
+    const gate = sector.stars[sector.gateId];
+    return { text: `All 4 cores aboard: sound the Choir Gate, ${Math.round(gate.x - here.x)} ly east`, urgent: false };
+  }
+  const open = (p) => p.scanned && p.features.includes('core') && !sector.cores[p.coreIndex].found;
+  if (landedOn && open(landedOn)) return { text: 'Drive to the Echo Core and survey its cradle', urgent: false };
+  const local = here.planets.find(open);
+  if (local) return { text: `Echo Core on ${local.name}: land and recover it`, urgent: false };
+  const marked = sector.cores.filter((c) => c.pinpointed && !c.found).map((c) => sector.stars[c.starId])
+    .sort((a, b) => dist(here.x, here.y, a.x, a.y) - dist(here.x, here.y, b.x, b.y));
+  if (marked.length) {
+    const cs = marked[0];
+    if (cs.id === here.id) return { text: 'An Echo Core lies in this system: scan its worlds', urgent: false };
+    return { text: `Echo Core at ${cs.name} (${Math.round(dist(here.x, here.y, cs.x, cs.y))} ly): plot a course on the chart`, urgent: false };
+  }
+  return { text: 'Find Choir ruins or buy a rumour to locate a core', urgent: false };
+}
+
 /** Why a jump is impossible, or null when the Moth can make it. */
 export function jumpBlocker(survey, target) {
   const here = currentStar(survey);
