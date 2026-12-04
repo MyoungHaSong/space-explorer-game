@@ -39,7 +39,7 @@ export function drawStatusPanel(ctx, survey, s, t, extra = {}) {
   const st = stats(survey);
   const x = 14 * s, y = 14 * s, w = 292 * s;
   const h = (extra.o2 !== undefined ? 206 : 178) * s;
-  panel(ctx, x, y, w, h, { title: 'MOTH  ·  SURVEY SKIFF', titleSize: 13 * s });
+  panel(ctx, x, y, w, h, { title: 'PALE TIDE  ·  SKIFF MOTH', titleSize: 13 * s });
   let gy = y + 50 * s;
   gauge(ctx, x + 14 * s, gy, w - 28 * s, 'FUEL', survey.fuel, st.fuelMax, '#ffb347', s, 0.25);
   gy += 30 * s;

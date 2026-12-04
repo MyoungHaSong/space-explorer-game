@@ -188,26 +188,75 @@ export function drawStation(ctx, x, y, scale, t) {
   ctx.arc(0, 0, 60, 0, Math.PI * 2);
   ctx.fill();
   ctx.rotate(t * 0.25);
-  ctx.strokeStyle = '#cfc6b4';
-  ctx.lineWidth = 4;
+  // Solar vanes behind the ring.
+  for (const a of [0.4, 0.4 + Math.PI]) {
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = '#2c3a66';
+    ctx.strokeStyle = '#8fa6d8';
+    ctx.lineWidth = 0.5;
+    for (let k = 0; k < 3; k++) {
+      ctx.fillRect(31 + k * 7, -4, 6, 8);
+      ctx.strokeRect(31 + k * 7, -4, 6, 8);
+    }
+    ctx.fillStyle = '#8c8296';
+    ctx.fillRect(26, -0.6, 5, 1.2);
+    ctx.restore();
+  }
+  // The habitat ring: a shaded band with lit windows.
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#6d6578';
   ctx.beginPath();
   ctx.arc(0, 0, 24, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#d9cfbb';
+  ctx.beginPath();
+  ctx.arc(0, 0, 24.8, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 36; i++) {
+    if (i % 6 === 0) continue;
+    const a = (i / 36) * Math.PI * 2;
+    ctx.fillStyle = (i * 7) % 5 === 0 ? 'rgba(120,250,220,0.9)' : 'rgba(255,214,140,0.9)';
+    ctx.fillRect(Math.cos(a) * 24 - 0.6, Math.sin(a) * 24 - 0.6, 1.2, 1.2);
+  }
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     ctx.save();
     ctx.rotate(a);
     ctx.fillStyle = '#8c8296';
-    ctx.fillRect(4, -1.2, 18, 2.4);
-    ctx.fillStyle = '#e9dfc8';
-    ctx.fillRect(21, -5, 8, 10);
+    ctx.fillRect(6, -1.2, 16, 2.4);
+    const pod = ctx.createLinearGradient(21, -5, 29, 5);
+    pod.addColorStop(0, '#f4ecda');
+    pod.addColorStop(1, '#9d927f');
+    ctx.fillStyle = pod;
+    ctx.beginPath();
+    ctx.moveTo(21, -5); ctx.lineTo(29, -4); ctx.lineTo(29, 4); ctx.lineTo(21, 5); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#2b2540';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
     ctx.fillStyle = i % 2 ? '#ffc46b' : '#6ff7d8';
-    ctx.fillRect(23, -2, 4, 4);
+    ctx.fillRect(23.5, -1.6, 3, 3.2);
     ctx.restore();
   }
+  // The lamp at the hub: a hooded lantern whose light breathes.
+  const pulse = 0.75 + 0.25 * Math.sin(t * 2);
+  const lamp = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
+  lamp.addColorStop(0, `rgba(255,246,214,${pulse})`);
+  lamp.addColorStop(0.4, `rgba(255,196,107,${0.6 * pulse})`);
+  lamp.addColorStop(1, 'rgba(255,170,60,0)');
+  ctx.fillStyle = lamp;
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#4c4566';
+  ctx.beginPath();
+  ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = '#fff1c8';
   ctx.beginPath();
-  ctx.arc(0, 0, 5 + Math.sin(t * 2) * 1.2, 0, Math.PI * 2);
+  ctx.arc(0, 0, 3.6 + Math.sin(t * 2) * 0.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

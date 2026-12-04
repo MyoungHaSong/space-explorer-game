@@ -233,20 +233,59 @@ export function drawGate(ctx, x, y, r, t, awake) {
     const rr = r * (1 + ring * 0.45);
     const stones = 10 + ring * 6;
     const spin = t * (0.2 + ring * 0.1) * (ring % 2 ? -1 : 1);
+    // The ring's track, then its standing stones: shards that taper toward the eye.
+    ctx.strokeStyle = rgba(color, awake ? 0.35 : 0.18);
+    ctx.lineWidth = Math.max(1, r * 0.025);
+    ctx.beginPath();
+    ctx.arc(x, y, rr, 0, Math.PI * 2);
+    ctx.stroke();
     for (let i = 0; i < stones; i++) {
       const a = spin + (i / stones) * Math.PI * 2;
       const sx = x + Math.cos(a) * rr, sy = y + Math.sin(a) * rr;
       const lit = awake || (i % 3 === 0);
-      ctx.fillStyle = lit ? rgba(color, 0.95) : 'rgba(90,96,130,0.8)';
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(a);
-      ctx.fillRect(-r * 0.05, -r * 0.12, r * 0.1, r * 0.24);
+      if (lit) {
+        ctx.shadowColor = rgba(color, 0.9);
+        ctx.shadowBlur = r * 0.15;
+      }
+      ctx.fillStyle = lit ? rgba(mixColor(color, [255, 255, 255], 0.25), 0.95) : 'rgba(90,96,130,0.8)';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.13, -r * 0.06);
+      ctx.lineTo(r * 0.13, r * 0.06);
+      ctx.lineTo(-r * 0.11, r * 0.025);
+      ctx.lineTo(-r * 0.11, -r * 0.025);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
   }
-  ctx.fillStyle = awake ? 'rgba(220,255,248,0.9)' : 'rgba(20,24,40,0.95)';
+  // The eye: dark and still while asleep; awake, a slow vortex of light.
+  const eye = ctx.createRadialGradient(x, y, 0, x, y, r * 0.6);
+  eye.addColorStop(0, awake ? 'rgba(240,255,250,0.95)' : 'rgba(40,44,70,0.95)');
+  eye.addColorStop(0.7, awake ? rgba(color, 0.55) : 'rgba(20,24,40,0.95)');
+  eye.addColorStop(1, awake ? rgba(color, 0.1) : 'rgba(20,24,40,0.9)');
+  ctx.fillStyle = eye;
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
   ctx.fill();
+  if (awake && r > 20) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba(color, 0.45);
+    ctx.lineWidth = Math.max(1, r * 0.03);
+    for (let arm = 0; arm < 4; arm++) {
+      ctx.beginPath();
+      for (let k = 0; k <= 24; k++) {
+        const f = k / 24;
+        const a = t * 0.9 + arm * (Math.PI / 2) + f * 3.2;
+        const rad = r * 0.08 + f * r * 0.5;
+        const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }

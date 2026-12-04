@@ -47,7 +47,9 @@ export function createOutpostMode(game, opts) {
     const st = stats(survey);
     drawBackdrop(ctx, mode.backdrop, mode.time * 8, 0, w, h, mode.time);
     drawStation(ctx, w * 0.2, h * 0.58, 4.2 * s, mode.time);
-    drawMoth(ctx, w * 0.2 + 150 * s, h * 0.58 - 120 * s, 2.4, 2.6 * s, mode.time, 0, 0.3);
+    // Moored off the ring's upper right, nose toward the hub.
+    const mx = w * 0.2 + 175 * s, my = h * 0.58 - 205 * s;
+    drawMoth(ctx, mx, my, Math.atan2(h * 0.58 - my, w * 0.2 - mx), 2.6 * s, mode.time, 0, 0.3);
     drawStatusPanel(ctx, survey, s, mode.time);
 
     const px = w * 0.42, py = 80 * s, pw = Math.min(700 * s, w - px - 20 * s);
@@ -69,6 +71,7 @@ export function createOutpostMode(game, opts) {
       if (n) { addLog(survey, 'upgrade', `Repaired ${n} hull at ${star.name}`, -n * HULL_PRICE); game.audio.pickup(); }
     }
     setFont(ctx, 12 * s, 600);
+    ctx.textAlign = 'left';
     ctx.fillStyle = UI.textDim;
     ctx.fillText('Prices: fuel ⟡2 a unit, hull ⟡2 a point. Buys what your marks cover.', px + 14 * s, py + 100 * s);
 
