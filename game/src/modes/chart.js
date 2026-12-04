@@ -113,9 +113,48 @@ export function createChartMode(game, opts = {}) {
     return c;
   }
 
-  function drawTide(ctx, L, h) {
+  /**
+   * The Tide is painted on a layer of its own whose top and bottom fade out, so it reads as a
+   * front of fog rolling across the Reach rather than a box laid over the chart.
+   */
+  function drawTide(ctx, L) {
     const front = tideFrontX(survey.day);
     if (front <= -200) return;
+    const cv = ctx.canvas;
+    if (!mode.tideLayer || mode.tideLayer.width !== cv.width || mode.tideLayer.height !== cv.height) {
+      mode.tideLayer = document.createElement('canvas');
+      mode.tideLayer.width = cv.width;
+      mode.tideLayer.height = cv.height;
+    }
+    const tc = mode.tideLayer.getContext('2d');
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.clearRect(0, 0, cv.width, cv.height);
+    tc.setTransform(ctx.getTransform());
+    paintTide(tc, L, front);
+    const top = L.oy, bottom = L.oy + SECTOR_H * L.k, feather = 70 * game.s;
+    const fade = tc.createLinearGradient(0, top, 0, bottom);
+    const f = feather / (bottom - top);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(f, 'rgba(0,0,0,1)');
+    fade.addColorStop(1 - f, 'rgba(0,0,0,1)');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    tc.globalCompositeOperation = 'destination-in';
+    tc.fillStyle = fade;
+    tc.fillRect(L.ox - 40, top - 20, SECTOR_W * L.k + 80, bottom - top + 40);
+    tc.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(mode.tideLayer, 0, 0);
+    ctx.restore();
+    const [lx, ly] = [L.ox + front * L.k + 8, L.oy + 26];
+    if (lx > 330 * game.s) {
+      setFont(ctx, 13 * game.s, 800);
+      ctx.textAlign = 'left';
+      shadowText(ctx, 'THE PALE TIDE ▸', lx, ly, UI.tide);
+    }
+  }
+
+  function paintTide(ctx, L, front) {
     const t = mode.time;
     const pts = [];
     const top = L.oy, bottom = L.oy + SECTOR_H * L.k;
@@ -162,12 +201,6 @@ export function createChartMode(game, opts = {}) {
     pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.stroke();
     ctx.restore();
-    const [lx, ly] = [L.ox + front * L.k + 8, L.oy + 26];
-    if (lx > 330 * game.s) {
-      setFont(ctx, 13 * game.s, 800);
-      ctx.textAlign = 'left';
-      shadowText(ctx, 'THE PALE TIDE ▸', lx, ly, UI.tide);
-    }
   }
 
   mode.draw = (ctx) => {
@@ -298,30 +331,46 @@ export function createChartMode(game, opts = {}) {
       }
     }
 
-    drawTide(ctx, L, h);
+    drawTide(ctx, L);
 
     // Stars.
     for (const star of sector.stars) {
       const [x, y] = L.toScreen(star.x, star.y);
       if (star.special === 'gate') {
         const awake = survey.coresHeld.length >= 4;
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, 46 * s);
+        glow.addColorStop(0, awake ? 'rgba(127,255,224,0.42)' : 'rgba(190,160,255,0.42)');
+        glow.addColorStop(1, 'rgba(190,160,255,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, 46 * s, 0, Math.PI * 2);
+        ctx.fill();
         ctx.strokeStyle = awake ? '#7fffe0' : UI.violet;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         for (let i = 0; i < 3; i++) {
           ctx.beginPath();
-          ctx.arc(x, y, (8 + i * 5) * s, mode.time * (i % 2 ? -0.6 : 0.6), mode.time * (i % 2 ? -0.6 : 0.6) + 4.5);
+          ctx.arc(x, y, (9 + i * 6) * s, mode.time * (i % 2 ? -0.6 : 0.6), mode.time * (i % 2 ? -0.6 : 0.6) + 4.5);
           ctx.stroke();
         }
         setFont(ctx, 13 * s, 800);
         ctx.textAlign = 'center';
-        shadowText(ctx, 'THE CHOIR GATE', x, y - 26 * s, awake ? '#7fffe0' : UI.violet);
+        shadowText(ctx, 'THE CHOIR GATE', x, y - 32 * s, awake ? '#7fffe0' : UI.violet);
         continue;
       }
       if (star.known < 1) {
         // Uncharted: a faint signal with a dashed ring, so the unknown east reads as places still to reach.
-        ctx.fillStyle = star.lost ? 'rgba(230,225,255,0.2)' : 'rgba(200,214,255,0.7)';
+        if (!star.lost) {
+          const halo = ctx.createRadialGradient(x, y, 0, x, y, 9 * s);
+          halo.addColorStop(0, 'rgba(190,206,255,0.34)');
+          halo.addColorStop(1, 'rgba(190,206,255,0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(x, y, 9 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = star.lost ? 'rgba(230,225,255,0.2)' : 'rgba(214,226,255,0.85)';
         ctx.beginPath();
-        ctx.arc(x, y, 2.2 * s, 0, Math.PI * 2);
+        ctx.arc(x, y, 2.6 * s, 0, Math.PI * 2);
         ctx.fill();
         if (!star.lost) {
           ctx.strokeStyle = 'rgba(170,190,255,0.35)';
@@ -335,7 +384,7 @@ export function createChartMode(game, opts = {}) {
         continue;
       }
       const cls = STAR_CLASSES[star.cls];
-      const r = (star.cls === 'blue' ? 6.5 : star.cls === 'red' ? 4.5 : 5.5) * s;
+      const r = (star.cls === 'blue' ? 7.5 : star.cls === 'red' ? 5.5 : 6.5) * s;
       if (star.lost) {
         ctx.fillStyle = 'rgba(230,225,255,0.4)';
         ctx.beginPath();
@@ -343,13 +392,13 @@ export function createChartMode(game, opts = {}) {
         ctx.fill();
         continue;
       }
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5.5);
       g.addColorStop(0, rgba(cls.color, 0.95));
-      g.addColorStop(0.35, rgba(cls.color, 0.3));
+      g.addColorStop(0.3, rgba(cls.color, 0.36));
       g.addColorStop(1, rgba(cls.color, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(x, y, r * 4.5, 0, Math.PI * 2);
+      ctx.arc(x, y, r * 5.5, 0, Math.PI * 2);
       ctx.fill();
       // Four-point glint, then the white-hot disc.
       ctx.fillStyle = rgba(cls.color, 0.5);
