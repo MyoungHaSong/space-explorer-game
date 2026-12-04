@@ -1,0 +1,119 @@
+// The codex: every surveyed world with its portrait and features, the Choir inscriptions
+// read so far, and the Echo Cores' status.
+
+import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
+import { drawPlanet } from '../render/planet-painter.js';
+import { drawCoreSlots, ageLog } from '../render/hud.js';
+import { UI, setFont, shadowText, panel, wrapText } from '../render/draw-kit.js';
+import { PLANET_KINDS, FEATURES } from '../world/planets.js';
+import { CHOIR_FRAGMENTS } from '../world/lore.js';
+import { CORE_COUNT } from '../world/sector.js';
+
+export function createCodexMode(game, opts) {
+  const survey = game.survey;
+  const mode = { name: 'codex', time: 0, page: 0, backdrop: createBackdrop(survey.seed + 7, { palette: [[60, 40, 120], [30, 80, 120]] }) };
+
+  const planetById = (id) => {
+    const [sid, idx] = id.split('-').map(Number);
+    return survey.sector.stars[sid].planets[idx];
+  };
+
+  mode.update = (dt) => {
+    mode.time += dt;
+    ageLog(survey, dt);
+    const input = game.input;
+    const pages = Math.max(1, Math.ceil(survey.codexPlanets.length / 9));
+    if (input.hit('ArrowRight', 'd') || input.mouse.wheel > 0) mode.page = Math.min(pages - 1, mode.page + 1);
+    if (input.hit('ArrowLeft', 'a') || input.mouse.wheel < 0) mode.page = Math.max(0, mode.page - 1);
+    if (input.hit('c', 'Escape', 'Tab') && opts.returnTo) game.setMode(opts.returnTo.name, { resume: opts.returnTo });
+  };
+
+  mode.draw = (ctx) => {
+    const { w, h, s } = game;
+    drawBackdrop(ctx, mode.backdrop, 0, 0, w, h, mode.time);
+    setFont(ctx, 26 * s, 800);
+    ctx.textAlign = 'left';
+    shadowText(ctx, 'SURVEY CODEX', 24 * s, 44 * s, UI.amber, 10);
+    setFont(ctx, 14 * s, 600);
+    const st = survey.stats;
+    shadowText(ctx, `${survey.codexPlanets.length} worlds surveyed · ${st.samples} samples · ${st.jumps} jumps · ${survey.fragments.length} inscriptions · day ${Math.floor(survey.day)}`, 24 * s, 66 * s, UI.textDim);
+
+    const gx = 24 * s, gy = 86 * s, gw = w * 0.64, cols = 3;
+    const cw = (gw - (cols - 1) * 12 * s) / cols, ch = (h - gy - 50 * s - 24 * s) / 3;
+    const ids = survey.codexPlanets.slice(mode.page * 9, mode.page * 9 + 9);
+    if (ids.length === 0) {
+      panel(ctx, gx, gy, gw, 120 * s);
+      setFont(ctx, 16 * s, 600);
+      ctx.fillStyle = UI.text;
+      ctx.fillText('No worlds surveyed yet. Hold E near a world to scan it.', gx + 20 * s, gy + 64 * s);
+    }
+    ids.forEach((id, i) => {
+      const p = planetById(id);
+      const x = gx + (i % cols) * (cw + 12 * s), y = gy + Math.floor(i / cols) * (ch + 12 * s);
+      const core = p.features.includes('core');
+      panel(ctx, x, y, cw, ch, { edge: core ? '#7fffe0' : undefined });
+      const pr = Math.min(ch * 0.32, cw * 0.17);
+      drawPlanet(ctx, p, x + pr + 18 * s, y + ch / 2, pr, -0.6);
+      const tx = x + pr * 2 + 34 * s, tw = cw - (tx - x) - 12 * s;
+      setFont(ctx, 15 * s, 700);
+      ctx.fillStyle = core ? '#7fffe0' : UI.text;
+      ctx.textAlign = 'left';
+      const nameLines = wrapText(ctx, p.name, tw).slice(0, 2);
+      nameLines.forEach((l, k) => ctx.fillText(l, tx, y + 28 * s + k * 18 * s));
+      let ly = y + 30 * s + nameLines.length * 18 * s;
+      setFont(ctx, 12 * s, 600);
+      ctx.fillStyle = UI.amber;
+      ctx.fillText(PLANET_KINDS[p.kind].label, tx, ly);
+      ly += 18 * s;
+      ctx.fillStyle = UI.textDim;
+      for (const f of p.features) {
+        if (ly > y + ch - 10 * s) break;
+        ctx.fillText(`• ${FEATURES[f].label}`, tx, ly);
+        ly += 16 * s;
+      }
+    });
+    const pages = Math.max(1, Math.ceil(survey.codexPlanets.length / 9));
+    setFont(ctx, 13 * s, 600);
+    ctx.fillStyle = UI.textDim;
+    ctx.fillText(`Page ${mode.page + 1}/${pages} · ←/→ or wheel to turn · C or Esc to close`, gx, h - 24 * s);
+
+    // Right column: cores and inscriptions.
+    const rx = gx + gw + 18 * s, rw = w - rx - 24 * s;
+    panel(ctx, rx, gy, rw, 90 * s, { title: 'ECHO CORES', titleSize: 13 * s, edge: '#7fffe0' });
+    drawCoreSlots(ctx, rx + 26 * s, gy + 58 * s, survey.coresHeld.length, s * 1.3, mode.time);
+    setFont(ctx, 14 * s, 700);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7fffe0';
+    const located = survey.sector.cores.filter((c) => c.pinpointed && !c.found).length;
+    ctx.fillText(`${survey.coresHeld.length}/${CORE_COUNT} aboard · ${located} located`, rx + 140 * s, gy + 63 * s);
+
+    const iy = gy + 102 * s;
+    panel(ctx, rx, iy, rw, h - iy - 50 * s, { title: 'CHOIR INSCRIPTIONS', titleSize: 13 * s, edge: UI.violet, titleColor: UI.violet });
+    let y = iy + 50 * s;
+    if (survey.fragments.length === 0) {
+      setFont(ctx, 13 * s, 600);
+      ctx.fillStyle = UI.textDim;
+      wrapText(ctx, 'Choir ruins on surveyed worlds hold inscriptions. Each one also locates an Echo Core.', rw - 28 * s).forEach((l) => {
+        ctx.fillText(l, rx + 14 * s, y);
+        y += 18 * s;
+      });
+    }
+    for (const title of survey.fragments.slice().reverse()) {
+      const frag = CHOIR_FRAGMENTS.find((f) => f.title === title);
+      if (!frag || y > h - 80 * s) break;
+      setFont(ctx, 14 * s, 700);
+      ctx.fillStyle = UI.violet;
+      ctx.fillText(frag.title, rx + 14 * s, y);
+      y += 19 * s;
+      setFont(ctx, 13 * s, 500);
+      ctx.fillStyle = '#e6e0ff';
+      for (const l of wrapText(ctx, frag.text, rw - 28 * s)) {
+        ctx.fillText(l, rx + 14 * s, y);
+        y += 17 * s;
+      }
+      y += 10 * s;
+    }
+  };
+
+  return mode;
+}

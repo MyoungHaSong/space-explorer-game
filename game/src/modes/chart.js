@@ -1,0 +1,429 @@
+// The star chart: route planning across the Reach. Drive range, fuel and days per jump,
+// the advancing Pale Tide, dust murk, outposts, resonance bearings and pinpointed Echo Cores.
+
+import { fbm2, dist } from '../core/random.js';
+import { STAR_CLASSES, SECTOR_W, SECTOR_H, tideFrontX, inMurk } from '../world/sector.js';
+import { stats, currentStar, jumpBlocker, jumpPreview, performJump, checkEndings } from '../world/survey.js';
+import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
+import { drawStatusPanel, drawDiscoveryLog, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
+import { UI, rgba, setFont, shadowText, panel, button } from '../render/draw-kit.js';
+
+export function createChartMode(game, opts = {}) {
+  const survey = game.survey;
+  const sector = survey.sector;
+  const returnTo = opts.returnTo ?? null;
+  const mode = {
+    name: 'chart',
+    time: 0,
+    hover: null,
+    selected: opts.selectId !== undefined ? sector.stars[opts.selectId] : null,
+    warp: null,
+    toast: null,
+    backdrop: createBackdrop(sector.seed, { palette: [[70, 50, 150], [30, 110, 150]] }),
+  };
+
+  const layout = () => {
+    const { w, h, s } = game;
+    const x0 = 322 * s, y0 = 70 * s, x1 = w - 16 * s, y1 = h - 16 * s;
+    const k = Math.min((x1 - x0) / SECTOR_W, (y1 - y0) / SECTOR_H);
+    const ox = x0 + ((x1 - x0) - SECTOR_W * k) / 2, oy = y0 + ((y1 - y0) - SECTOR_H * k) / 2;
+    return { k, ox, oy, toScreen: (x, y) => [ox + x * k, oy + y * k] };
+  };
+
+  const inWell = () => {
+    if (!returnTo || returnTo.name !== 'flight') return false;
+    return Math.hypot(returnTo.ship.x, returnTo.ship.y) <= returnTo.star.wellRadius;
+  };
+
+  function engage(target) {
+    const blocker = jumpBlocker(survey, target);
+    if (blocker) {
+      mode.toast = makeToast('CANNOT JUMP', blocker, UI.danger, 2.5);
+      game.audio.alarm();
+      return;
+    }
+    if (inWell()) {
+      mode.toast = makeToast('INSIDE THE JUMP LIMIT', 'Fly out past the dashed ring before engaging the drive', UI.danger, 3);
+      game.audio.alarm();
+      return;
+    }
+    mode.warp = { t: 0, target };
+    game.audio.jump();
+  }
+
+  mode.update = (dt) => {
+    mode.time += dt;
+    const input = game.input;
+    const { toScreen } = layout();
+    if (mode.warp) {
+      mode.warp.t += dt;
+      if (mode.warp.t > 1.1) {
+        performJump(survey, mode.warp.target);
+        if (checkEndings(survey)) game.setMode('ending');
+        else game.setMode('flight', { arrival: 'jump' });
+      }
+      return;
+    }
+    mode.hover = null;
+    let best = 16 * game.s;
+    for (const star of sector.stars) {
+      if (star.known < 1 && star.special !== 'gate') continue;
+      const [sx, sy] = toScreen(star.x, star.y);
+      const d = dist(sx, sy, input.mouse.x, input.mouse.y);
+      if (d < best) { best = d; mode.hover = star; }
+    }
+    if (input.mouse.clicked && mode.hover) {
+      mode.selected = mode.hover;
+      game.audio.click();
+    }
+    if (input.hit('Enter', 'j') && mode.selected) engage(mode.selected);
+    if (input.hit('m', 'Tab', 'Escape') && returnTo) {
+      game.setMode(returnTo.name, { resume: returnTo });
+      return;
+    }
+    mode.toast = updateToast(mode.toast, dt);
+    ageLog(survey, dt);
+  };
+
+  function drawTide(ctx, L, h) {
+    const front = tideFrontX(survey.day);
+    if (front <= -200) return;
+    const t = mode.time;
+    const pts = [];
+    const top = L.oy, bottom = L.oy + SECTOR_H * L.k;
+    for (let y = top; y <= bottom + 12; y += 12) {
+      const wy = (y - L.oy) / L.k;
+      const wob = (fbm2(7, wy / 260, t * 0.15) - 0.5) * 140;
+      pts.push([L.ox + (front + wob) * L.k, y]);
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(L.ox, top, SECTOR_W * L.k, bottom - top);
+    ctx.clip();
+    const g = ctx.createLinearGradient(L.ox + (front - 500) * L.k, 0, L.ox + front * L.k, 0);
+    g.addColorStop(0, 'rgba(225,215,255,0.55)');
+    g.addColorStop(1, 'rgba(225,215,255,0.18)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(L.ox, top);
+    for (const [x, y] of pts) ctx.lineTo(x, y);
+    ctx.lineTo(L.ox, bottom + 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245,240,255,0.9)';
+    ctx.shadowColor = 'rgba(220,200,255,1)';
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+    ctx.restore();
+    const [lx, ly] = [L.ox + front * L.k + 8, L.oy + 26];
+    if (lx > 330 * game.s) {
+      setFont(ctx, 13 * game.s, 800);
+      ctx.textAlign = 'left';
+      shadowText(ctx, 'THE PALE TIDE ▸', lx, ly, UI.tide);
+    }
+  }
+
+  mode.draw = (ctx) => {
+    const { w, h, s } = game;
+    const L = layout();
+    const here = currentStar(survey);
+    const st = stats(survey);
+    drawBackdrop(ctx, mode.backdrop, 0, 0, w, h, mode.time);
+
+    // Grid and frame.
+    ctx.strokeStyle = 'rgba(140,160,255,0.07)';
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx <= SECTOR_W; gx += 250) {
+      const [x] = L.toScreen(gx, 0);
+      ctx.beginPath(); ctx.moveTo(x, L.oy); ctx.lineTo(x, L.oy + SECTOR_H * L.k); ctx.stroke();
+    }
+    for (let gy = 0; gy <= SECTOR_H; gy += 250) {
+      const [, y] = L.toScreen(0, gy);
+      ctx.beginPath(); ctx.moveTo(L.ox, y); ctx.lineTo(L.ox + SECTOR_W * L.k, y); ctx.stroke();
+    }
+
+    // Dust murk.
+    for (const c of sector.murk) {
+      const [x, y] = L.toScreen(c.x, c.y);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(c.rot);
+      ctx.scale(c.rx * L.k, c.ry * L.k);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, 'rgba(150,110,80,0.32)');
+      g.addColorStop(0.7, 'rgba(120,90,70,0.18)');
+      g.addColorStop(1, 'rgba(120,90,70,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      setFont(ctx, 10 * s, 700);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(220,180,140,0.42)';
+      ctx.fillText('DUST MURK', x, y + 3);
+    }
+
+    // Resonance bearings: wedges pointing toward unrecovered Echo Cores.
+    for (const hint of survey.hints) {
+      const core = sector.cores[hint.coreIndex];
+      if (core.found) continue;
+      const from = sector.stars[hint.fromId];
+      const [x, y] = L.toScreen(from.x, from.y);
+      const len = hint.length * L.k;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, len);
+      g.addColorStop(0, 'rgba(201,178,255,0.32)');
+      g.addColorStop(1, 'rgba(201,178,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.arc(x, y, len, hint.angle - hint.spread, hint.angle + hint.spread);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Route flown so far.
+    ctx.strokeStyle = 'rgba(255,196,107,0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    survey.route.forEach((id, i) => {
+      const [x, y] = L.toScreen(sector.stars[id].x, sector.stars[id].y);
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Drive range.
+    const [hx, hy] = L.toScreen(here.x, here.y);
+    ctx.strokeStyle = 'rgba(111,247,216,0.5)';
+    ctx.fillStyle = 'rgba(111,247,216,0.05)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(hx, hy, st.jumpRange * L.k, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const target = mode.selected ?? mode.hover;
+    if (target && target !== here) {
+      const [tx, ty] = L.toScreen(target.x, target.y);
+      const ok = !jumpBlocker(survey, target);
+      ctx.strokeStyle = ok ? UI.teal : UI.danger;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      // Where the Tide will stand when the jump ends.
+      const p = jumpPreview(survey, target);
+      const fx = L.ox + tideFrontX(survey.day + p.days) * L.k;
+      if (fx > L.ox) {
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = 'rgba(233,226,255,0.6)';
+        ctx.beginPath();
+        ctx.moveTo(fx, L.oy);
+        ctx.lineTo(fx, L.oy + SECTOR_H * L.k);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        setFont(ctx, 11 * s, 700);
+        ctx.textAlign = 'left';
+        shadowText(ctx, `Tide on arrival (day ${Math.floor(survey.day + p.days)})`, fx + 6, L.oy + SECTOR_H * L.k - 8, UI.tide);
+      }
+    }
+
+    drawTide(ctx, L, h);
+
+    // Stars.
+    for (const star of sector.stars) {
+      const [x, y] = L.toScreen(star.x, star.y);
+      if (star.special === 'gate') {
+        const awake = survey.coresHeld.length >= 4;
+        ctx.strokeStyle = awake ? '#7fffe0' : UI.violet;
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(x, y, (8 + i * 5) * s, mode.time * (i % 2 ? -0.6 : 0.6), mode.time * (i % 2 ? -0.6 : 0.6) + 4.5);
+          ctx.stroke();
+        }
+        setFont(ctx, 13 * s, 800);
+        ctx.textAlign = 'center';
+        shadowText(ctx, 'THE CHOIR GATE', x, y - 26 * s, awake ? '#7fffe0' : UI.violet);
+        continue;
+      }
+      if (star.known < 1) {
+        ctx.fillStyle = star.lost ? 'rgba(230,225,255,0.2)' : 'rgba(200,210,240,0.5)';
+        ctx.beginPath();
+        ctx.arc(x, y, 1.8 * s, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      const cls = STAR_CLASSES[star.cls];
+      const r = (star.cls === 'blue' ? 5.5 : star.cls === 'red' ? 3.5 : 4.5) * s;
+      if (star.lost) {
+        ctx.fillStyle = 'rgba(230,225,255,0.4)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+      g.addColorStop(0, rgba(cls.color, 0.9));
+      g.addColorStop(1, rgba(cls.color, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(cls.color, 1);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (star.visited) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 4 * s, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (star.outpost) {
+        ctx.fillStyle = UI.amber;
+        ctx.fillRect(x + 7 * s, y - 12 * s, 6 * s, 8 * s);
+        ctx.fillStyle = '#fff3cf';
+        ctx.fillRect(x + 8.5 * s, y - 10 * s, 3 * s, 3 * s);
+      }
+      if (star.coreIndex !== undefined && sector.cores[star.coreIndex].pinpointed && !sector.cores[star.coreIndex].found) {
+        const pr = (12 + Math.sin(mode.time * 4) * 2) * s;
+        ctx.strokeStyle = '#7fffe0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y - pr); ctx.lineTo(x + pr, y); ctx.lineTo(x, y + pr); ctx.lineTo(x - pr, y); ctx.closePath();
+        ctx.stroke();
+      }
+      if (star.visited || star === mode.hover || star === mode.selected || star.outpost) {
+        setFont(ctx, 11 * s, 600);
+        ctx.textAlign = 'center';
+        shadowText(ctx, star.name, x, y + 18 * s, star.visited ? UI.text : UI.textDim);
+      }
+    }
+
+    // The Moth's position.
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.fillStyle = UI.amber;
+    ctx.shadowColor = UI.amber;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(0, -11 * s); ctx.lineTo(8 * s, 6 * s); ctx.lineTo(0, 2 * s); ctx.lineTo(-8 * s, 6 * s); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    if (mode.warp) drawWarp(ctx, w, h);
+    drawStatusPanel(ctx, survey, s, mode.time);
+    drawRoutePanel(ctx, s, h);
+    setFont(ctx, 22 * s, 800);
+    ctx.textAlign = 'left';
+    shadowText(ctx, `STAR CHART · ${sector.name.toUpperCase()}`, 334 * s, 40 * s, UI.amber, 10);
+    setFont(ctx, 13 * s, 600);
+    shadowText(ctx, 'Click a star to plot · Enter or J to jump · M to return', 334 * s, 60 * s, UI.textDim);
+    drawLegend(ctx, w, h, s);
+    drawToast(ctx, mode.toast, w, h, s);
+  };
+
+  function drawRoutePanel(ctx, s, h) {
+    const x = 14 * s, y = 206 * s, w = 292 * s, ph = h - y - 14 * s;
+    panel(ctx, x, y, w, ph, { title: 'ROUTE PLANNER', titleSize: 13 * s });
+    const target = mode.selected ?? mode.hover;
+    let ty = y + 50 * s;
+    const line = (label, value, color = UI.text) => {
+      setFont(ctx, 13 * s, 600);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = UI.textDim;
+      ctx.fillText(label, x + 14 * s, ty);
+      setFont(ctx, 14 * s, 700, true);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = color;
+      ctx.fillText(value, x + w - 14 * s, ty);
+      ty += 22 * s;
+    };
+    if (!target) {
+      setFont(ctx, 14 * s, 600);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = UI.text;
+      ['Pick a star to see the fuel and days', 'a jump costs, and how close the', 'Tide will be when you arrive.', '', 'Teal wedges: Choir resonance.', 'Diamonds: Echo Cores located.', 'Gold lamps: Lamp Stations.'].forEach((l, i) => ctx.fillText(l, x + 14 * s, ty + i * 20 * s));
+      drawDiscoveryLog(ctx, survey, x, h - 14 * s - (40 + 24 * 5) * s, w, 5, s);
+      return;
+    }
+    const cls = STAR_CLASSES[target.cls];
+    setFont(ctx, 18 * s, 800);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = target.special === 'gate' ? UI.violet : rgba(cls.color, 1);
+    ctx.fillText(target.name, x + 14 * s, ty);
+    ty += 22 * s;
+    setFont(ctx, 13 * s, 600);
+    ctx.fillStyle = UI.textDim;
+    ctx.fillText(`${cls.label}${target.visited ? ' · charted' : ' · uncharted'}`, x + 14 * s, ty);
+    ty += 28 * s;
+    if (target.visited || target.known >= 1) {
+      line('Worlds', target.visited ? `${target.planets.length} (${target.planets.filter((p) => p.scanned).length} surveyed)` : `${target.planets.length} sensed`);
+      line('Lamp Station', target.outpost ? 'yes: fuel, repair' : 'none', target.outpost ? UI.amber : UI.textDim);
+    }
+    if (target.coreIndex !== undefined && sector.cores[target.coreIndex].pinpointed) line('Echo Core', sector.cores[target.coreIndex].found ? 'recovered' : 'HERE', '#7fffe0');
+    if (inMurk(sector, target.x, target.y)) line('Dust murk', '+35% fuel', '#e0b48c');
+    const here = currentStar(survey);
+    if (target !== here) {
+      const p = jumpPreview(survey, target);
+      const st = stats(survey);
+      line('Distance', `${p.distance} / ${st.jumpRange} ly`, p.distance > st.jumpRange ? UI.danger : UI.text);
+      line('Fuel cost', `${p.fuel} of ${Math.floor(survey.fuel)}`, p.fuel > survey.fuel ? UI.danger : UI.amber);
+      line('Days', `${p.days}  (arrive day ${Math.floor(survey.day + p.days)})`);
+      const gapAfter = Math.round(target.x - tideFrontX(survey.day + p.days));
+      line('Tide gap on arrival', `${gapAfter} ly`, gapAfter < 150 ? UI.danger : UI.tide);
+      const blocker = jumpBlocker(survey, target) ?? (inWell() ? 'Clear the jump limit first' : null);
+      ty += 8 * s;
+      if (button(ctx, game.input, x + 14 * s, ty, w - 28 * s, 38 * s, blocker ? blocker.toUpperCase() : `ENGAGE DRIVE  →  ${target.name.toUpperCase()}`, { enabled: !blocker, color: blocker ? UI.danger : UI.teal, size: 14 * s })) engage(target);
+      ty += 50 * s;
+    } else {
+      line('You are here', `day ${Math.floor(survey.day)}`, UI.amber);
+    }
+    drawDiscoveryLog(ctx, survey, x, h - 14 * s - (40 + 24 * 5) * s, w, 5, s);
+  }
+
+  function drawLegend(ctx, w, h, s) {
+    const items = [['◆', '#7fffe0', 'Echo Core'], ['▮', UI.amber, 'Lamp Station'], ['◯', UI.text, 'Charted'], ['◔', UI.violet, 'Resonance'], ['▌', UI.tide, 'Pale Tide']];
+    let x = w - 16 * s;
+    setFont(ctx, 12 * s, 600);
+    ctx.textAlign = 'right';
+    for (let i = items.length - 1; i >= 0; i--) {
+      const [g, c, label] = items[i];
+      shadowText(ctx, label, x, h - 22 * s, UI.textDim);
+      x -= ctx.measureText(label).width + 6 * s;
+      shadowText(ctx, g, x, h - 22 * s, c);
+      x -= ctx.measureText(g).width + 18 * s;
+    }
+  }
+
+  function drawWarp(ctx, w, h) {
+    const k = Math.min(1, mode.warp.t / 1.1);
+    ctx.save();
+    ctx.fillStyle = `rgba(6,4,20,${k * 0.85})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.translate(w / 2, h / 2);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 160; i++) {
+      const a = i * 2.399;
+      const r0 = ((i * 37) % 100) / 100 * w * 0.1 + k * k * w * 0.6;
+      const len = 20 + k * k * 300;
+      ctx.strokeStyle = i % 3 ? `rgba(200,190,255,${k})` : `rgba(255,210,150,${k})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      ctx.lineTo(Math.cos(a) * (r0 + len), Math.sin(a) * (r0 + len));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  return mode;
+}

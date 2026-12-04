@@ -1,0 +1,105 @@
+// Pale Tide: boot, the frame loop and the switch between modes (title, flight, chart,
+// surface, outpost, codex, ending). Each mode owns its update and draw.
+
+import { createInput } from './core/input.js';
+import { createAudio } from './core/audio.js';
+import { createSurvey } from './world/survey.js';
+import { createFlightMode } from './modes/flight.js';
+import { createChartMode } from './modes/chart.js';
+import { createSurfaceMode } from './modes/surface.js';
+import { createOutpostMode } from './modes/outpost.js';
+import { createCodexMode } from './modes/codex.js';
+import { createEndingMode } from './modes/ending.js';
+import { createTitleMode } from './modes/title.js';
+import { stageScreenshot } from './shots.js';
+
+const MODE_FACTORIES = {
+  title: createTitleMode,
+  flight: createFlightMode,
+  chart: createChartMode,
+  surface: createSurfaceMode,
+  outpost: createOutpostMode,
+  codex: createCodexMode,
+  ending: createEndingMode,
+};
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const status = document.getElementById('status');
+const params = new URLSearchParams(location.search);
+
+const game = {
+  w: 1280,
+  h: 800,
+  s: 1,
+  input: createInput(canvas),
+  audio: createAudio(),
+  survey: null,
+  mode: null,
+  shake: 0,
+  paused: false,
+  /** Starts a new survey of the Reach from a seed. */
+  newSurvey(seed) {
+    game.survey = createSurvey(seed);
+    game.setMode('flight', { arrival: 'launch' });
+  },
+  /** Switches to a named mode; a mode passed as `resume` is restored as it was. */
+  setMode(name, opts = {}) {
+    game.mode = opts.resume ?? MODE_FACTORIES[name](game, opts);
+    status.textContent = `${game.mode.name}${game.survey ? ` — day ${Math.floor(game.survey.day)}, fuel ${Math.floor(game.survey.fuel)}` : ''}`;
+  },
+};
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  game.w = window.innerWidth;
+  game.h = window.innerHeight;
+  canvas.width = Math.round(game.w * dpr);
+  canvas.height = Math.round(game.h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  game.s = Math.max(0.7, Math.min(1.5, Math.min(game.w / 1280, game.h / 800)));
+}
+window.addEventListener('resize', resize);
+resize();
+
+const wake = () => game.audio.start();
+window.addEventListener('keydown', wake, { once: true });
+window.addEventListener('mousedown', wake, { once: true });
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  // The first rAF timestamp can precede the time taken at load: never step backwards.
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  last = Math.max(last, now);
+  if (game.input.hit('p', 'Escape') && game.mode.name !== 'title') game.paused = !game.paused;
+  if (game.input.hit('n')) game.audio.toggleMute();
+  if (!game.paused) {
+    game.mode.update(dt);
+    game.shake = Math.max(0, game.shake - dt * 30);
+  }
+  game.audio.tick();
+  ctx.setTransform(Math.min(2, window.devicePixelRatio || 1), 0, 0, Math.min(2, window.devicePixelRatio || 1), 0, 0);
+  game.mode.draw(ctx);
+  if (game.paused) drawPause();
+  game.input.endFrame();
+}
+
+function drawPause() {
+  ctx.fillStyle = 'rgba(4,6,18,0.6)';
+  ctx.fillRect(0, 0, game.w, game.h);
+  ctx.fillStyle = '#ffc46b';
+  ctx.textAlign = 'center';
+  ctx.font = `800 ${Math.round(34 * game.s)}px "Trebuchet MS", "DejaVu Sans", sans-serif`;
+  ctx.fillText('PAUSED', game.w / 2, game.h / 2);
+  ctx.font = `600 ${Math.round(15 * game.s)}px "Trebuchet MS", "DejaVu Sans", sans-serif`;
+  ctx.fillStyle = '#eef2ff';
+  ctx.fillText('P or Esc to resume  ·  N mutes sound', game.w / 2, game.h / 2 + 32 * game.s);
+}
+
+const seed = Number(params.get('seed')) || (Date.now() % 100000);
+const shot = params.get('shot');
+if (shot) stageScreenshot(game, shot, seed);
+else game.setMode('title', { seed });
+window.paleTide = game;
+requestAnimationFrame(frame);

@@ -1,0 +1,151 @@
+// Scripted play in headless Chromium: launches a survey and plays with keyboard and mouse
+// for a while (thrust, turn, scan, land, drive, dock, chart jumps), failing on any console
+// error, page error or network request. Prints the mode visited each few seconds.
+//   node tools/playtest.mjs [seconds=120] [seed=5]
+
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { serveGame } from './shoot.mjs';
+
+const seconds = Number(process.argv[2] ?? 120);
+const seed = Number(process.argv[3] ?? 5);
+const require = createRequire(join(process.env.PLAYWRIGHT_DIR ?? '/home/choo2/.cache/plannet-stats-visible-verify/node_modules', 'x.js'));
+const { chromium } = require('playwright');
+
+const port = 8900 + Math.floor(Math.random() * 90);
+const server = await serveGame(port);
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const problems = [];
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.stack ?? e.message}`));
+page.on('request', (r) => { if (!r.url().startsWith(`http://localhost:${port}`)) problems.push(`network: ${r.url()}`); });
+
+await page.goto(`http://localhost:${port}/index.html?seed=${seed}`);
+await page.waitForTimeout(500);
+await page.keyboard.press('Enter');
+
+const state = () => page.evaluate(() => {
+  const g = window.paleTide;
+  const s = g.survey;
+  return { mode: g.mode.name, day: s ? Math.floor(s.day) : 0, fuel: s ? Math.floor(s.fuel) : 0, hull: s ? Math.floor(s.hull) : 0, credits: s?.credits ?? 0, cores: s?.coresHeld.length ?? 0, jumps: s?.stats.jumps ?? 0, scans: s?.stats.scans ?? 0, ending: s?.ending?.kind ?? null };
+});
+
+const visited = new Set();
+const t0 = Date.now();
+let step = 0;
+while (Date.now() - t0 < seconds * 1000) {
+  const st = await state();
+  visited.add(st.mode);
+  if (step % 10 === 0) console.log(`${Math.round((Date.now() - t0) / 1000)}s`, JSON.stringify(st));
+  step++;
+  const r = Math.random();
+  if (st.mode === 'flight') {
+    if (r < 0.15) {
+      // Steer toward the nearest unscanned world with the mouse, then scan it.
+      const pt = await page.evaluate(() => {
+        const m = window.paleTide.mode;
+        const p = m.star.planets.find((q) => !q.scanned) ?? m.star.planets[0];
+        if (!p) return null;
+        return m.toScreen(Math.cos(p.angle) * p.orbit, Math.sin(p.angle) * p.orbit);
+      });
+      if (pt) {
+        await page.mouse.move(pt[0], pt[1]);
+        await page.mouse.down();
+        await page.waitForTimeout(700);
+        await page.mouse.up();
+      }
+    } else if (r < 0.35) {
+      await page.keyboard.down('e');
+      await page.waitForTimeout(1200);
+      await page.keyboard.up('e');
+    } else if (r < 0.5) {
+      await page.keyboard.down('s');
+      await page.waitForTimeout(600);
+      await page.keyboard.up('s');
+      await page.keyboard.press('l');
+    } else if (r < 0.62) {
+      await page.keyboard.down('w');
+      await page.keyboard.down(r < 0.56 ? 'a' : 'd');
+      await page.waitForTimeout(500);
+      await page.keyboard.up('w');
+      await page.keyboard.up('a');
+      await page.keyboard.up('d');
+    } else if (r < 0.72) {
+      await page.keyboard.press('m');
+    } else if (r < 0.76) {
+      await page.keyboard.press('c');
+      await page.waitForTimeout(300);
+      await page.keyboard.press('c');
+    } else {
+      await page.mouse.wheel(0, r < 0.88 ? 120 : -120);
+      await page.waitForTimeout(200);
+    }
+  } else if (st.mode === 'chart') {
+    // Pick the reachable star farthest east, and jump (escape the well first if needed).
+    const pick = await page.evaluate(() => {
+      const g = window.paleTide;
+      const m = g.mode;
+      const s = g.survey;
+      const here = s.sector.stars[s.starId];
+      const ok = s.sector.stars.filter((t) => t !== here && !t.lost && Math.hypot(t.x - here.x, t.y - here.y) < 360 + 110 * s.upgrades.drive);
+      ok.sort((a, b) => b.x - a.x);
+      return ok.length ? ok[Math.floor(Math.random() * Math.min(3, ok.length))].id : null;
+    });
+    if (pick !== null) {
+      const pt = await page.evaluate((id) => {
+        const g = window.paleTide;
+        const st = g.survey.sector.stars[id];
+        const s = g.s, w = g.w, h = g.h;
+        const x0 = 322 * s, y0 = 70 * s, x1 = w - 16 * s, y1 = h - 16 * s;
+        const k = Math.min((x1 - x0) / 3000, (y1 - y0) / 1800);
+        const ox = x0 + ((x1 - x0) - 3000 * k) / 2, oy = y0 + ((y1 - y0) - 1800 * k) / 2;
+        return [ox + st.x * k, oy + st.y * k];
+      }, pick);
+      await page.mouse.click(pt[0], pt[1]);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(1500);
+    }
+    if ((await state()).mode === 'chart') {
+      await page.keyboard.press('m');
+      await page.keyboard.down('w');
+      await page.waitForTimeout(2500);
+      await page.keyboard.up('w');
+    }
+  } else if (st.mode === 'surface') {
+    const pt = await page.evaluate(() => {
+      const m = window.paleTide.mode;
+      const site = m.sites.find((x) => !m.planet.sitesTaken.includes(x.id));
+      const goal = site ?? m.lander;
+      return { p: m.toScreen(goal.x, goal.y), home: !site };
+    });
+    await page.mouse.move(pt.p[0], pt.p[1]);
+    await page.mouse.down();
+    await page.waitForTimeout(900);
+    await page.mouse.up();
+    await page.keyboard.down('e');
+    await page.waitForTimeout(1300);
+    await page.keyboard.up('e');
+    if (pt.home || Math.random() < 0.1) await page.keyboard.press('l');
+  } else if (st.mode === 'outpost') {
+    for (const [x, y] of [[700, 160], [1000, 160], [1100, 240], [1100, 290]]) await page.mouse.click(x, y);
+    await page.keyboard.press('Escape');
+  } else if (st.mode === 'codex') {
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('c');
+  } else if (st.mode === 'ending') {
+    await page.waitForTimeout(1500);
+    await page.keyboard.press('r');
+  } else if (st.mode === 'title') {
+    await page.keyboard.press('Enter');
+  }
+  await page.waitForTimeout(100);
+}
+console.log('final', JSON.stringify(await state()));
+console.log('modes visited:', [...visited].join(', '));
+await browser.close();
+server.close();
+if (problems.length) {
+  console.log(`PROBLEMS (${problems.length}):\n${[...new Set(problems)].slice(0, 20).join('\n')}`);
+  process.exitCode = 1;
+} else console.log('no console errors, no network requests');

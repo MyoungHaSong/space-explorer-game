@@ -1,0 +1,147 @@
+// Screenshot staging (?shot=<scene>&seed=<n>): plays a survey forward with the game's own
+// rules (jumps, scans, site surveys) to a mid-run state, then opens the requested scene and
+// holds the keys a player would hold there. Used for the entry's screenshots.
+
+import { createSurvey, currentStar, completeScan, performJump, jumpBlocker, collectSite, stats, buyUpgrade } from './world/survey.js';
+import { FEATURES } from './world/planets.js';
+
+/** Flies an eastward survey for a number of jumps, scanning every world on the way. */
+function playForward(survey, jumps) {
+  for (let i = 0; i < jumps; i++) {
+    const here = currentStar(survey);
+    for (const p of here.planets) completeScan(survey, p);
+    const options = survey.sector.stars.filter((s) => !s.visited && !s.special && jumpBlocker(survey, s) === null);
+    if (!options.length) break;
+    options.sort((a, b) => b.x - a.x);
+    performJump(survey, options[Math.min(1, options.length - 1)]);
+    survey.fuel = Math.min(stats(survey).fuelMax, survey.fuel + 30);
+  }
+}
+
+/** Recovers the first Echo Core with the same site rules the rover uses. */
+function recoverCore(survey, index) {
+  const core = survey.sector.cores[index];
+  const star = survey.sector.stars[core.starId];
+  const planet = star.planets.find((p) => p.id === core.planetId);
+  completeScan(survey, planet);
+  const keep = survey.starId;
+  survey.starId = star.id;
+  collectSite(survey, planet, { id: 'core-0', kind: 'core', amount: 0 });
+  if (planet.features.includes('ruins')) collectSite(survey, planet, { id: 'ruins-0', kind: 'ruins', amount: 0 });
+  survey.starId = keep;
+}
+
+function midRunSurvey(seed) {
+  const survey = createSurvey(seed);
+  playForward(survey, 4);
+  recoverCore(survey, 0);
+  buyUpgrade(survey, 'scanner');
+  survey.fuel = Math.round(stats(survey).fuelMax * 0.62);
+  survey.hull = 84;
+  return survey;
+}
+
+/** A visited system with a ringed giant and several worlds, for the flight scene. */
+function scenicStar(survey) {
+  const visited = survey.sector.stars.filter((s) => s.visited && !s.special);
+  const score = (s) => s.planets.length + (s.planets.some((p) => p.rings) ? 3 : 0) + (s.planets.some((p) => !p.scanned && p.kind !== 'gas') ? 2 : 0);
+  return visited.sort((a, b) => score(b) - score(a))[0] ?? currentStar(survey);
+}
+
+export function stageScreenshot(game, shot, seed) {
+  const input = game.input;
+  if (shot === 'title') {
+    game.setMode('title', { seed });
+    return;
+  }
+  game.survey = midRunSurvey(seed);
+  const survey = game.survey;
+
+  if (shot === 'flight') {
+    const star = scenicStar(survey);
+    survey.starId = star.id;
+    const target = star.planets.find((p) => p.kind !== 'gas') ?? star.planets[0];
+    target.scanned = false;
+    survey.codexPlanets = survey.codexPlanets.filter((id) => id !== target.id);
+    const giant = star.planets.find((p) => p.rings) ?? star.planets[star.planets.length - 1];
+    // Swing the giant close to the target so one frame holds both.
+    giant.angle = target.angle + (giant.orbit > target.orbit ? 0.35 : -0.35);
+    game.setMode('flight', { arrival: 'shot', zoom: 0.62 });
+    const mode = game.mode;
+    const tx = Math.cos(target.angle) * target.orbit, ty = Math.sin(target.angle) * target.orbit;
+    const out = target.angle + 0.5;
+    mode.ship.x = tx + Math.cos(out) * (target.radius + 230);
+    mode.ship.y = ty + Math.sin(out) * (target.radius + 230);
+    mode.ship.angle = Math.atan2(ty - mode.ship.y, tx - mode.ship.x) + 0.35;
+    mode.ship.vx = -Math.sin(out) * 40;
+    mode.ship.vy = Math.cos(out) * 40;
+    mode.camera.x = (mode.ship.x + tx) / 2;
+    mode.camera.y = (mode.ship.y + ty) / 2;
+    const scanned = star.planets.find((p) => p !== target && p.scanned);
+    if (scanned) mode.toast = { title: `WORLD SURVEYED: ${scanned.name.toUpperCase()}`, text: scanned.features.map((f) => FEATURES[f].label).join(' · '), color: '#6ff7d8', t: 0.6, life: 60 };
+    input.simulate('e', true);
+    input.simulate('w', true);
+    return;
+  }
+
+  if (shot === 'chart') {
+    game.setMode('chart', {});
+    const here = currentStar(survey);
+    const reach = survey.sector.stars.filter((s) => !s.visited && jumpBlocker(survey, s) === null).sort((a, b) => b.x - a.x);
+    const core = survey.sector.cores.find((c) => !c.found);
+    if (core) core.pinpointed = true;
+    game.mode.selected = reach[0] ?? here;
+    return;
+  }
+
+  if (shot === 'surface') {
+    const core = survey.sector.cores[1];
+    const star = survey.sector.stars[core.starId];
+    const planet = star.planets.find((p) => p.id === core.planetId);
+    survey.starId = star.id;
+    star.visited = true;
+    completeScan(survey, planet);
+    game.setMode('surface', { planet, o2: stats(survey).o2Max * 0.58 });
+    const mode = game.mode;
+    const site = mode.sites.find((s) => s.kind === 'core') ?? mode.sites[0];
+    // Drive the rover's path from the lander to the site so the fog shows where it went.
+    const steps = 40;
+    for (let i = 0; i <= steps; i++) {
+      const x = mode.lander.x + (site.x - mode.lander.x) * (i / steps) + Math.sin(i / 5) * 40;
+      const y = mode.lander.y + (site.y - mode.lander.y) * (i / steps) + Math.cos(i / 6) * 30;
+      mode.revealFog(x, y, 230);
+      mode.tracks.push([x, y, Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x)]);
+    }
+    const a = Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x);
+    mode.rover.x = site.x - Math.cos(a) * 34;
+    mode.rover.y = site.y - Math.sin(a) * 34;
+    mode.rover.angle = a;
+    mode.camera.x = mode.rover.x - Math.cos(a) * 120;
+    mode.camera.y = mode.rover.y - Math.sin(a) * 60;
+    mode.toast = null;
+    input.simulate('e', true);
+    return;
+  }
+
+  if (shot === 'codex') {
+    game.setMode('codex', {});
+    return;
+  }
+
+  if (shot === 'outpost') {
+    const station = survey.sector.stars.find((s) => s.visited && s.station);
+    survey.starId = station.id;
+    game.setMode('outpost', { station: station.station });
+    return;
+  }
+
+  if (shot === 'ending') {
+    for (let i = 1; i < 4; i++) recoverCore(survey, i);
+    survey.starId = survey.sector.gateId;
+    survey.route.push(survey.sector.gateId);
+    survey.ending = { kind: 'victory', title: 'THE CHOIR SINGS AGAIN', text: 'Four Echo Cores sounded the Gate. The Reach is charted.' };
+    game.setMode('ending');
+    return;
+  }
+  game.setMode('title', { seed });
+}

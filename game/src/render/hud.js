@@ -1,0 +1,185 @@
+// The Moth's instruments: stores and Tide panel, Echo Core slots, the discovery log,
+// key prompts, location title and discovery banners. Shared by every mode.
+
+import { UI, panel, gauge, setFont, shadowText, logIcon, logColor, easeOutCubic } from './draw-kit.js';
+import { stats, tideDistance } from '../world/survey.js';
+import { CORE_COUNT } from '../world/sector.js';
+
+function fitText(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 3 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
+  return `${t}…`;
+}
+
+/** Diamond slots for the four Echo Cores. */
+export function drawCoreSlots(ctx, x, y, held, s, t) {
+  for (let i = 0; i < CORE_COUNT; i++) {
+    const cx = x + i * 24 * s, r = 8 * s;
+    const have = i < held;
+    ctx.save();
+    ctx.translate(cx, y);
+    if (have) {
+      ctx.shadowColor = '#7fffe0';
+      ctx.shadowBlur = 10 + 4 * Math.sin(t * 3 + i);
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * 0.75, 0); ctx.lineTo(0, r); ctx.lineTo(-r * 0.75, 0); ctx.closePath();
+    ctx.fillStyle = have ? '#7fffe0' : 'rgba(127,255,224,0.08)';
+    ctx.fill();
+    ctx.strokeStyle = have ? '#e0fff8' : 'rgba(127,255,224,0.45)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** Top-left stores panel: fuel, hull, optional rover air, marks, day, Tide gap and cores. */
+export function drawStatusPanel(ctx, survey, s, t, extra = {}) {
+  const st = stats(survey);
+  const x = 14 * s, y = 14 * s, w = 292 * s;
+  const h = (extra.o2 !== undefined ? 206 : 178) * s;
+  panel(ctx, x, y, w, h, { title: 'MOTH  ·  SURVEY SKIFF', titleSize: 13 * s });
+  let gy = y + 50 * s;
+  gauge(ctx, x + 14 * s, gy, w - 28 * s, 'FUEL', survey.fuel, st.fuelMax, '#ffb347', s, 0.25);
+  gy += 30 * s;
+  gauge(ctx, x + 14 * s, gy, w - 28 * s, 'HULL', survey.hull, st.hullMax, '#ff7a8a', s, 0.3);
+  if (extra.o2 !== undefined) {
+    gy += 30 * s;
+    gauge(ctx, x + 14 * s, gy, w - 28 * s, 'ROVER O2 (s)', extra.o2, st.o2Max, '#7fd8ff', s, 0.3);
+  }
+  gy += 30 * s;
+  setFont(ctx, 12 * s, 700);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = UI.textDim;
+  ctx.fillText('MARKS', x + 14 * s, gy);
+  ctx.fillText('DAY', x + 118 * s, gy);
+  ctx.fillText('TIDE GAP', x + 190 * s, gy);
+  setFont(ctx, 19 * s, 700, true);
+  ctx.fillStyle = UI.amber;
+  ctx.fillText(`⟡${survey.credits}`, x + 14 * s, gy + 22 * s);
+  ctx.fillStyle = UI.text;
+  ctx.fillText(`${Math.floor(survey.day)}`, x + 118 * s, gy + 22 * s);
+  const gap = Math.round(tideDistance(survey));
+  ctx.fillStyle = gap < 150 ? UI.danger : gap < 350 ? '#ffb3e0' : UI.tide;
+  ctx.fillText(`${gap} ly`, x + 190 * s, gy + 22 * s);
+  gy += 40 * s;
+  setFont(ctx, 12 * s, 700);
+  ctx.fillStyle = UI.textDim;
+  ctx.fillText('ECHO CORES', x + 14 * s, gy);
+  drawCoreSlots(ctx, x + 120 * s, gy - 4 * s, survey.coresHeld.length, s, t);
+  setFont(ctx, 13 * s, 700, true);
+  ctx.fillStyle = '#7fffe0';
+  ctx.fillText(`${survey.coresHeld.length}/${CORE_COUNT}`, x + 222 * s, gy);
+}
+
+/** Right-hand discovery log: newest first, with icons, day stamps and rewards. */
+export function drawDiscoveryLog(ctx, survey, x, y, w, rows, s) {
+  const rowH = 24 * s;
+  const h = 40 * s + rowH * rows;
+  panel(ctx, x, y, w, h, { title: `DISCOVERY LOG  ·  ${survey.codexPlanets.length} worlds surveyed`, titleSize: 13 * s });
+  const entries = survey.log.slice(0, rows);
+  entries.forEach((e, i) => {
+    const ry = y + 46 * s + i * rowH;
+    const fresh = Math.max(0, 1 - e.age / 3);
+    if (fresh > 0) {
+      ctx.fillStyle = `rgba(255,196,107,${0.16 * fresh})`;
+      ctx.fillRect(x + 6 * s, ry - 5 * s, w - 12 * s, rowH - 2 * s);
+    }
+    logIcon(ctx, e.kind, x + 18 * s, ry + 6 * s, 5.5 * s);
+    setFont(ctx, 11 * s, 700, true);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = UI.textDim;
+    ctx.fillText(`D${Math.floor(e.day)}`, x + 30 * s, ry + 7 * s);
+    const valueText = e.value ? `${e.value > 0 ? '+' : ''}${e.value}` : '';
+    setFont(ctx, 13 * s, 700, true);
+    const vw = valueText ? ctx.measureText(valueText).width + 8 * s : 0;
+    if (valueText) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = e.value > 0 ? UI.amber : UI.textDim;
+      ctx.fillText(valueText, x + w - 10 * s, ry + 7 * s);
+    }
+    setFont(ctx, 13 * s, 600);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = i === 0 ? logColor(e.kind) : UI.text;
+    ctx.fillText(fitText(ctx, e.text, w - 70 * s - vw), x + 62 * s, ry + 7 * s);
+    ctx.textBaseline = 'alphabetic';
+  });
+}
+
+/** Bottom-left key prompts; each entry is [key, action]. */
+export function drawPrompts(ctx, prompts, s, h) {
+  let y = h - 18 * s - prompts.length * 24 * s;
+  for (const [key, action, hot] of prompts) {
+    setFont(ctx, 13 * s, 700, true);
+    const kw = ctx.measureText(key).width + 14 * s;
+    panel(ctx, 16 * s, y, kw, 20 * s, { corner: 4, fill: hot ? 'rgba(255,196,107,0.3)' : 'rgba(10,14,34,0.8)', edge: hot ? UI.amber : UI.panelEdge });
+    ctx.fillStyle = hot ? '#fff' : UI.amber;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(key, 16 * s + kw / 2, y + 10.5 * s);
+    setFont(ctx, 14 * s, 600);
+    ctx.textAlign = 'left';
+    shadowText(ctx, action, 16 * s + kw + 8 * s, y + 10.5 * s, hot ? '#fff' : UI.text);
+    ctx.textBaseline = 'alphabetic';
+    y += 24 * s;
+  }
+}
+
+/** Centered location title at the top of the screen. */
+export function drawLocationTitle(ctx, title, subtitle, w, s) {
+  ctx.textAlign = 'center';
+  setFont(ctx, 22 * s, 700);
+  shadowText(ctx, title, w / 2, 34 * s, UI.text, 10);
+  if (subtitle) {
+    setFont(ctx, 13 * s, 600);
+    shadowText(ctx, subtitle, w / 2, 54 * s, UI.textDim, 8);
+  }
+}
+
+/** A sliding discovery banner above the bottom edge; toast = { title, text, color, t, life }. */
+export function drawToast(ctx, toast, w, h, s) {
+  if (!toast) return;
+  const k = toast.t / toast.life;
+  const appear = easeOutCubic(Math.min(1, toast.t * 3));
+  const fade = k > 0.85 ? 1 - (k - 0.85) / 0.15 : 1;
+  const bw = Math.min(560 * s, w - 760 * s), bh = (toast.text ? 74 : 50) * s;
+  const x = w / 2 - bw / 2, y = h - bh - 26 * s + (1 - appear) * 30 * s;
+  ctx.save();
+  ctx.globalAlpha = fade * appear;
+  panel(ctx, x, y, bw, bh, { fill: 'rgba(8,12,30,0.88)', edge: toast.color, corner: 12 });
+  const sweep = (toast.t * 1.6) % 1.6;
+  if (sweep < 1) {
+    const g = ctx.createLinearGradient(x + bw * sweep - 80, 0, x + bw * sweep + 80, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, bw, bh);
+  }
+  ctx.textAlign = 'center';
+  setFont(ctx, 20 * s, 800);
+  shadowText(ctx, toast.title, w / 2, y + 30 * s, toast.color, 10);
+  if (toast.text) {
+    setFont(ctx, 14 * s, 600);
+    ctx.fillStyle = UI.text;
+    ctx.fillText(fitText(ctx, toast.text, bw - 30 * s), w / 2, y + 56 * s);
+  }
+  ctx.restore();
+}
+
+export function updateToast(toast, dt) {
+  if (!toast) return null;
+  toast.t += dt;
+  return toast.t >= toast.life ? null : toast;
+}
+
+export function makeToast(title, text, color = UI.amber, life = 4) {
+  return { title, text, color, t: 0, life };
+}
+
+/** Ages log entries so fresh ones glow briefly. */
+export function ageLog(survey, dt) {
+  for (const e of survey.log) e.age += dt;
+}
