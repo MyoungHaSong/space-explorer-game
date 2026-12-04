@@ -6,7 +6,7 @@ import { STAR_CLASSES, SECTOR_W, SECTOR_H, tideFrontX, inMurk } from '../world/s
 import { stats, currentStar, jumpBlocker, jumpPreview, performJump, checkEndings } from '../world/survey.js';
 import { createBackdrop, drawBackdrop } from '../render/space-backdrop.js';
 import { drawStatusPanel, drawDiscoveryLog, drawToast, updateToast, makeToast, ageLog } from '../render/hud.js';
-import { UI, rgba, setFont, shadowText, panel, button } from '../render/draw-kit.js';
+import { UI, rgba, mixColor, setFont, shadowText, panel, button } from '../render/draw-kit.js';
 
 export function createChartMode(game, opts = {}) {
   const survey = game.survey;
@@ -289,7 +289,7 @@ export function createChartMode(game, opts = {}) {
         continue;
       }
       const cls = STAR_CLASSES[star.cls];
-      const r = (star.cls === 'blue' ? 5.5 : star.cls === 'red' ? 3.5 : 4.5) * s;
+      const r = (star.cls === 'blue' ? 6.5 : star.cls === 'red' ? 4.5 : 5.5) * s;
       if (star.lost) {
         ctx.fillStyle = 'rgba(230,225,255,0.4)';
         ctx.beginPath();
@@ -297,14 +297,19 @@ export function createChartMode(game, opts = {}) {
         ctx.fill();
         continue;
       }
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
-      g.addColorStop(0, rgba(cls.color, 0.9));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+      g.addColorStop(0, rgba(cls.color, 0.95));
+      g.addColorStop(0.35, rgba(cls.color, 0.3));
       g.addColorStop(1, rgba(cls.color, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(x, y, r * 4, 0, Math.PI * 2);
+      ctx.arc(x, y, r * 4.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = rgba(cls.color, 1);
+      // Four-point glint, then the white-hot disc.
+      ctx.fillStyle = rgba(cls.color, 0.5);
+      ctx.fillRect(x - r * 2.6, y - 0.6 * s, r * 5.2, 1.2 * s);
+      ctx.fillRect(x - 0.6 * s, y - r * 2.6, 1.2 * s, r * 5.2);
+      ctx.fillStyle = rgba(mixColor(cls.color, [255, 255, 255], 0.45), 1);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -314,6 +319,15 @@ export function createChartMode(game, opts = {}) {
         ctx.beginPath();
         ctx.arc(x, y, r + 4 * s, 0, Math.PI * 2);
         ctx.stroke();
+        // Its worlds as beads on the ring: teal once surveyed, grey while not.
+        const n = star.planets.length;
+        star.planets.forEach((p, i) => {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.55;
+          ctx.fillStyle = p.scanned ? '#6ff7d8' : 'rgba(200,200,220,0.6)';
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(a) * (r + 4 * s), y + Math.sin(a) * (r + 4 * s), 1.9 * s, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
       if (star.outpost) {
         ctx.fillStyle = UI.amber;
