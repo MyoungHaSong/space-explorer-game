@@ -21,6 +21,8 @@ const FUEL_BURN = 0.75;
 /** Thrust left on the reserve cells once the tank is dry, as a share of full thrust. */
 const RESERVE_THRUST = 0.3;
 const DAY_SECONDS = 40;
+/** How long the Moth's wake lingers behind it. */
+const WAKE_SECONDS = 3.5;
 
 export function planetPosition(p) {
   return [Math.cos(p.angle) * p.orbit, Math.sin(p.angle) * p.orbit];
@@ -92,6 +94,7 @@ export function createFlightMode(game, opts = {}) {
     near: null,
     time: 0,
     trajectory: { pts: [], hit: null },
+    wake: [],
     message: null,
   };
   if (opts.arrival === 'jump') emitBurst(mode.particles, ship.x, ship.y, [200, 180, 255], 30, 200);
@@ -282,6 +285,7 @@ export function createFlightMode(game, opts = {}) {
     game.audio.thrust(thrusting ? 0.5 * boost : retro ? 0.25 : 0);
     ship.x += ship.vx * dt;
     ship.y += ship.vy * dt;
+    recordWake();
 
     // The edge of the system is soft: drift too far and the Moth is pulled back in.
     const rr = Math.hypot(ship.x, ship.y);
@@ -545,12 +549,13 @@ export function createFlightMode(game, opts = {}) {
       if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) drawBodyLabel(ctx, b, sx, sy, rr, s, hudBoxes);
     }
 
+    drawWake(ctx, z);
     drawDriftPath(ctx, mode.trajectory, s);
 
     const [shx, shy] = mode.toScreen(ship.x, ship.y);
     drawScanBeam(ctx, shx, shy, t, s);
     drawParticles(ctx, mode.particles, mode.toScreen, z);
-    drawMoth(ctx, shx, shy, ship.angle, Math.max(2, z * 2.8), t, Math.min(1.5, ship.thrust), mode.scan.active ? 1 : 0);
+    drawMoth(ctx, shx, shy, ship.angle, Math.max(2.2, z * 3.2), t, Math.min(1.5, ship.thrust), mode.scan.active ? 1 : 0);
     ctx.restore();
 
     drawOffscreenMarkers(ctx, list, s);
@@ -575,6 +580,61 @@ export function createFlightMode(game, opts = {}) {
     list.push(['M', Math.hypot(ship.x, ship.y) > star.wellRadius ? 'star chart — jump ready' : 'star chart (jump beyond the limit)', Math.hypot(ship.x, ship.y) > star.wellRadius]);
     list.push(['C', 'codex', false]);
     return list;
+  }
+
+  /**
+   * Fills the wake with the coast that brought the Moth to where it is now: the same gravity run
+   * backwards from its present position and velocity (used when a scene starts mid-flight).
+   */
+  mode.coastWakeBehind = () => {
+    const list = bodies();
+    const step = 1 / 30;
+    let x = ship.x, y = ship.y, vx = ship.vx, vy = ship.vy;
+    const past = [];
+    for (let at = step; at <= WAKE_SECONDS; at += step) {
+      const [gx, gy] = gravityAt(x, y, list);
+      vx -= gx * step;
+      vy -= gy * step;
+      x -= vx * step;
+      y -= vy * step;
+      past.push([x, y, mode.time - at, 0]);
+    }
+    mode.wake = past.reverse();
+  };
+
+  /** The Moth's wake: where it has been over the last few seconds, sampled ~30 times a second. */
+  function recordWake() {
+    const last = mode.wake[mode.wake.length - 1];
+    if (!last || mode.time - last[2] >= 1 / 30) mode.wake.push([ship.x, ship.y, mode.time, ship.thrust]);
+    while (mode.wake.length && mode.time - mode.wake[0][2] > WAKE_SECONDS) mode.wake.shift();
+  }
+
+  /**
+   * The wake as a glowing ribbon that thins and fades with age: amber where the drive burned,
+   * violet where the Moth coasted. With the dashed drift path ahead it shows the curve the Moth flies.
+   */
+  function drawWake(ctx, z) {
+    const pts = mode.wake.map(([x, y, at, thrust]) => [...mode.toScreen(x, y), Math.min(1, (mode.time - at) / WAKE_SECONDS), Math.min(1, thrust)]);
+    pts.push([...mode.toScreen(ship.x, ship.y), 0, Math.min(1, ship.thrust)]);
+    if (pts.length < 3) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (const [width, alpha] of [[16, 0.08], [6, 0.22], [2, 0.6]]) {
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1];
+        const [x1, y1, age, burn] = pts[i];
+        const life = 1 - age;
+        const col = [Math.round(175 + 80 * burn), Math.round(130 + 50 * burn), Math.round(255 - 140 * burn)];
+        ctx.strokeStyle = rgba(col, alpha * life * life);
+        ctx.lineWidth = Math.max(0.5, width * z * (0.35 + 0.65 * life));
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /** The coasting path as a fading dashed line with a tick each second, ending in its time or what cuts it short. */
@@ -606,7 +666,9 @@ export function createFlightMode(game, opts = {}) {
     // A warning sits where the path ends; a safe path is named a little way along it.
     const esecs = pts[pts.length - 1][2];
     const onScreen = pts.filter(([x, y]) => x > 30 * s && y > 30 * s && x < game.w - 30 * s && y < game.h - 30 * s);
-    const anchor = danger ? onScreen[onScreen.length - 1] : onScreen.find((p) => p[2] >= 2.2);
+    // A safe path is named about two Moth lengths out, clear of the plume and the scan beam.
+    const [x0, y0] = pts[0];
+    const anchor = danger ? onScreen[onScreen.length - 1] : onScreen.find(([x, y]) => Math.hypot(x - x0, y - y0) >= 190 * s);
     if (!anchor) { ctx.restore(); return; }
     const [ax, ay] = anchor;
     const label = danger ? `${traj.hit.label} in ${esecs.toFixed(1)} s` : `DRIFT PATH · ${Math.round(esecs)} s`;
@@ -633,11 +695,13 @@ export function createFlightMode(game, opts = {}) {
 
   function drawBodyLabel(ctx, b, sx, sy, rr, s, hudBoxes) {
     let name, sub, color;
+    const targeted = mode.scan.target && mode.scan.target.body === b.body;
+    const mapping = targeted && mode.scan.active;
     if (b.kind === 'planet') {
       const p = b.body;
       // The chart already named it; what the scan adds is its kind and what lies on it.
       name = p.name;
-      sub = p.scanned ? `${PLANET_KINDS[p.kind].label}${p.kind === 'gas' ? ` · fuel ${Math.round(p.skimReserve)}` : ''}${p.features.includes('core') && !survey.sector.cores[p.coreIndex].found ? ' · ECHO CORE' : ''}` : 'unsurveyed · scan to learn more';
+      sub = p.scanned ? `${PLANET_KINDS[p.kind].label}${p.kind === 'gas' ? ` · fuel ${Math.round(p.skimReserve)}` : ''}${p.features.includes('core') && !survey.sector.cores[p.coreIndex].found ? ' · ECHO CORE' : ''}` : mapping ? 'unsurveyed · mapping the surface' : 'unsurveyed · scan to learn more';
       color = p.features.includes('core') && p.scanned ? '#7fffe0' : p.scanned ? UI.text : UI.amber;
     } else if (b.kind === 'station') {
       name = b.body.name; sub = 'fuel · repairs · upgrades'; color = UI.amber;
@@ -654,7 +718,6 @@ export function createFlightMode(game, opts = {}) {
     half = Math.max(half, ctx.measureText(name).width / 2) + 8 * s;
     const lx = Math.min(game.w - half, Math.max(half, sx));
     // Below the scan ring (radius + 14) when this world is the scan target.
-    const targeted = mode.scan.target && mode.scan.target.body === b.body;
     const ly = Math.min(game.h - 22 * s, sy + rr + (targeted ? 34 : 20) * s);
     // Text spans half - 8 either side of lx (half carries an 8 px margin for the edge clamp).
     const ink = half - 8 * s;

@@ -1,5 +1,5 @@
 [
-  {"name": "1-flight.jpg", "query": "?shot=flight&seed=3", "until": "window.paleTide.mode.scan.progress > 0.72"},
+  {"name": "1-flight.jpg", "query": "?shot=flight&seed=3", "until": "window.paleTide.mode.scan.progress > 0.8"},
   {"name": "2-chart.jpg", "query": "?shot=chart&seed=7", "wait": 900},
   {"name": "3-surface.jpg", "query": "?shot=surface&seed=9", "until": "window.paleTide.mode.surveying && window.paleTide.mode.surveying.progress > 0.7"},
   {"name": "4-ending.jpg", "query": "?shot=ending&seed=7", "wait": 1500}

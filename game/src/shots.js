@@ -8,6 +8,8 @@ import { makeComet } from './world/comets.js';
 
 /** Where the cover's comet rounds its star, in screen pixels of the 1280x800 shot. */
 const COMET_AT = [385, 150];
+/** Where the cover's Moth starts its burn: [behind, to the left of] its framed spot, in world units. */
+const SHIP_LEAD = [96, -40];
 
 /**
  * Swings a comet's orbit so that, `lead` seconds from now, it rounds the star at its perihelion
@@ -153,14 +155,20 @@ export function stageScreenshot(game, shot, seed) {
     const mode = game.mode;
     const tx = Math.cos(target.angle) * target.orbit, ty = Math.sin(target.angle) * target.orbit;
     const out = target.angle + 0.5;
-    mode.ship.x = tx + Math.cos(out) * (target.radius + 230);
-    mode.ship.y = ty + Math.sin(out) * (target.radius + 230);
+    // The framed spot: where the Moth is by the time the scan has run most of its course.
+    const fx = tx + Math.cos(out) * (target.radius + 230);
+    const fy = ty + Math.sin(out) * (target.radius + 230);
     // Closing on the world at an angle: the drift path curves past its limb, not into it.
-    mode.ship.angle = Math.atan2(ty - mode.ship.y, tx - mode.ship.x) + 0.8;
-    mode.ship.vx = -Math.sin(out) * 40;
-    mode.ship.vy = Math.cos(out) * 40;
-    mode.camera.x = (mode.ship.x + tx) / 2;
-    mode.camera.y = (mode.ship.y + ty) / 2;
+    mode.ship.angle = Math.atan2(ty - fy, tx - fx) + 0.8;
+    // It comes in nose first under thrust, starting a little short of that spot and to its side,
+    // so the camera (which leads along the velocity) settles on the same frame as the scan runs.
+    const [hx, hy] = [Math.cos(mode.ship.angle), Math.sin(mode.ship.angle)];
+    mode.ship.x = fx - hx * SHIP_LEAD[0] - hy * SHIP_LEAD[1];
+    mode.ship.y = fy - hy * SHIP_LEAD[0] + hx * SHIP_LEAD[1];
+    mode.ship.vx = Math.cos(mode.ship.angle) * 45;
+    mode.ship.vy = Math.sin(mode.ship.angle) * 45;
+    mode.camera.x = (fx + tx) / 2;
+    mode.camera.y = (fy + ty) / 2;
     if (giant) {
       // Turn the giant along its orbit to the open right-hand side of the frame.
       const z = mode.camera.zoom;
@@ -171,7 +179,8 @@ export function stageScreenshot(game, shot, seed) {
     // panels, the survey banner, the target and the giant. The camera eases from the staged midpoint
     // toward the ship while the scan runs, so a spot must be clear for both.
     const z = mode.camera.zoom;
-    const cams = [[mode.camera.x, mode.camera.y], [mode.ship.x, mode.ship.y]];
+    // Third: about where the camera is when the shot is taken, leading the Moth along its burn.
+    const cams = [[mode.camera.x, mode.camera.y], [fx, fy], [fx + hx * 85 + hy * 42, fy + hy * 85 - hx * 42]];
     const screenAt = (p, a, [cx, cy]) => [(Math.cos(a) * p.orbit - cx) * z + game.w / 2, (Math.sin(a) * p.orbit - cy) * z + game.h / 2];
     const taken = [target, giant].filter(Boolean).map((p) => [p, screenAt(p, p.angle, cams[1])]);
     const clear = (p, a, margin, bottom) => cams.every((cam) => {
@@ -205,6 +214,8 @@ export function stageScreenshot(game, shot, seed) {
         entry.day = survey.day;
       }
     }
+    // Behind it, the wake of the coast that brought it here, with every world now in place.
+    mode.coastWakeBehind();
     input.simulate('e', true);
     input.simulate('w', true);
     return;

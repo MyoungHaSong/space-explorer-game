@@ -41,6 +41,9 @@ const game = {
   mode: null,
   shake: 0,
   paused: false,
+  /** Screenshot scenes: once this returns true the simulation holds still on that frame. */
+  freezeWhen: null,
+  frozen: false,
   /** Starts a new survey of the Reach from a seed. */
   newSurvey(seed) {
     game.survey = createSurvey(seed);
@@ -73,13 +76,15 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   // The first rAF timestamp can precede the time taken at load: never step backwards.
-  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  // A screenshot scene steps a fixed 1/60 s a frame, so its frames do not depend on the machine.
+  const dt = shot ? 1 / 60 : Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = Math.max(last, now);
   if (game.input.hit('p', 'Escape') && game.mode.name !== 'title') game.paused = !game.paused;
   if (game.input.hit('n')) game.audio.toggleMute();
-  if (!game.paused) {
+  if (!game.paused && !game.frozen) {
     game.mode.update(dt);
     game.shake = Math.max(0, game.shake - dt * 30);
+    if (game.freezeWhen?.()) game.frozen = true;
   }
   game.audio.tick();
   ctx.setTransform(Math.min(2, window.devicePixelRatio || 1), 0, 0, Math.min(2, window.devicePixelRatio || 1), 0, 0);

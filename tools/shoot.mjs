@@ -44,9 +44,12 @@ async function main() {
     await page.goto(`http://localhost:${port}/index.html${shot.query}`);
     // main.js fetches its modules with import() at boot: wait for the game object to hold a mode.
     await page.waitForFunction(() => Boolean(window.paleTide?.mode), null, { timeout: 10000 });
-    // `until` is a page expression: the shot is taken on the first frame it holds.
-    if (shot.until) await page.waitForFunction(shot.until, null, { timeout: 10000, polling: 'raf' });
-    else await page.waitForTimeout(shot.wait ?? 1500);
+    // `until` is a page expression: the game holds still on the first frame it is true, and that
+    // frame is the shot. Shot scenes step a fixed 1/60 s a frame, so the same frame every run.
+    if (shot.until) {
+      await page.evaluate((expr) => { window.paleTide.freezeWhen = new Function(`return (${expr});`); }, shot.until);
+      await page.waitForFunction(() => window.paleTide.frozen, null, { timeout: 10000, polling: 'raf' });
+    } else await page.waitForTimeout(shot.wait ?? 1500);
     let quality = 90, buf;
     do {
       buf = await page.screenshot({ type: 'jpeg', quality });
