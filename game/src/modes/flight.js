@@ -555,7 +555,7 @@ export function createFlightMode(game, opts = {}) {
     const [shx, shy] = mode.toScreen(ship.x, ship.y);
     drawScanBeam(ctx, shx, shy, t, s);
     drawParticles(ctx, mode.particles, mode.toScreen, z);
-    drawMoth(ctx, shx, shy, ship.angle, Math.max(2.2, z * 3.2), t, Math.min(1.5, ship.thrust), mode.scan.active ? 1 : 0);
+    drawMoth(ctx, shx, shy, ship.angle, Math.max(2.4, z * 3.65), t, Math.min(1.5, ship.thrust), mode.scan.active ? 1 : 0);
     ctx.restore();
 
     drawOffscreenMarkers(ctx, list, s);
