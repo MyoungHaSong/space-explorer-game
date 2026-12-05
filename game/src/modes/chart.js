@@ -231,6 +231,8 @@ export function createChartMode(game, opts = {}) {
     const L = layout();
     const here = currentStar(survey);
     const st = stats(survey);
+    const plotted = course();
+    const tag = plotted && courseTag(ctx, L, s, plotted);
     drawBackdrop(ctx, mode.backdrop, 0, 0, w, h, mode.time);
 
     // Grid and frame.
@@ -261,6 +263,8 @@ export function createChartMode(game, opts = {}) {
       ctx.arc(0, 0, 1, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+      // The murk's name gives way to the course's cost tag where the two would meet.
+      if (tag && x + 40 * s > tag.x && x - 40 * s < tag.x + tag.w && y + 8 * s > tag.y && y - 8 * s < tag.y + tag.h) continue;
       setFont(ctx, 10 * s, 700);
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(220,180,140,0.42)';
@@ -355,8 +359,7 @@ export function createChartMode(game, opts = {}) {
     }
 
     drawTide(ctx, L);
-    const plotted = course();
-    if (plotted) drawCourse(ctx, L, s, plotted);
+    if (plotted) drawCourse(ctx, L, s, plotted, tag);
 
     // Stars.
     for (const star of sector.stars) {
@@ -519,11 +522,29 @@ export function createChartMode(game, opts = {}) {
    * The plotted course to the next goal: a marching dashed line through each hop, numbered on its
    * legs, and a tag with what the whole chain costs, so a long trip reads as a plan of jumps.
    */
-  function drawCourse(ctx, L, s, plotted) {
+  /**
+   * The cost tag of the plotted course: under the goal's label, pointing back along the course.
+   * Returns its box, colour and two text lines.
+   */
+  function courseTag(ctx, L, s, plotted) {
+    const short = plotted.fuel > survey.fuel && !plotted.refuel;
+    const goal = plotted.hops[plotted.hops.length - 1];
+    const [gx, gy] = L.toScreen(goal.x, goal.y);
+    const n = plotted.hops.length;
+    const head = `PLOTTED COURSE · ${n} jump${n > 1 ? 's' : ''}`;
+    const tail = short ? ` · tank holds ${Math.floor(survey.fuel)}: refuel en route` : plotted.refuel ? ' · Lamp Station en route' : '';
+    const body = `${plotted.fuel} fuel · ${plotted.days} days${tail}`;
+    setFont(ctx, 11 * s, 800);
+    const headW = ctx.measureText(head).width;
+    setFont(ctx, 11 * s, 600);
+    const w = Math.max(headW, ctx.measureText(body).width) + 20 * s;
+    return { x: Math.min(gx - w / 2, game.w - 16 * s - w), y: gy + 36 * s, w, h: 38 * s, head, body, color: short ? [255, 170, 110] : [111, 247, 216] };
+  }
+
+  function drawCourse(ctx, L, s, plotted, tag) {
     const here = currentStar(survey);
     const pts = [here, ...plotted.hops].map((star) => L.toScreen(star.x, star.y));
-    const short = plotted.fuel > survey.fuel && !plotted.refuel;
-    const color = short ? [255, 170, 110] : [111, 247, 216];
+    const color = tag.color;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -553,29 +574,20 @@ export function createChartMode(game, opts = {}) {
       ctx.fillStyle = rgba(color, 1);
       ctx.fillText(String(i), mx, my + 3.5 * s);
     }
-    // The cost tag sits under the goal's label, pointing back along the course.
-    const [gx, gy] = pts[pts.length - 1];
-    const n = plotted.hops.length;
-    const head = `PLOTTED COURSE · ${n} jump${n > 1 ? 's' : ''}`;
-    const tail = short ? ` · tank holds ${Math.floor(survey.fuel)}: refuel en route` : plotted.refuel ? ' · Lamp Station en route' : '';
-    const body = `${plotted.fuel} fuel · ${plotted.days} days${tail}`;
-    setFont(ctx, 11 * s, 800);
-    const tw = Math.max(ctx.measureText(head).width, (setFont(ctx, 11 * s, 600), ctx.measureText(body).width)) + 20 * s;
-    const tx = Math.min(gx - tw / 2, game.w - 16 * s - tw), ty = gy + 36 * s;
-    ctx.fillStyle = 'rgba(8,10,28,0.82)';
+    ctx.fillStyle = 'rgba(8,10,28,0.9)';
     ctx.strokeStyle = rgba(color, 0.6);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(tx, ty, tw, 38 * s, 5 * s);
+    ctx.roundRect(tag.x, tag.y, tag.w, tag.h, 5 * s);
     ctx.fill();
     ctx.stroke();
     ctx.textAlign = 'left';
     setFont(ctx, 11 * s, 800);
     ctx.fillStyle = rgba(color, 1);
-    ctx.fillText(head, tx + 10 * s, ty + 15 * s);
+    ctx.fillText(tag.head, tag.x + 10 * s, tag.y + 15 * s);
     setFont(ctx, 11 * s, 600);
     ctx.fillStyle = UI.text;
-    ctx.fillText(body, tx + 10 * s, ty + 30 * s);
+    ctx.fillText(tag.body, tag.x + 10 * s, tag.y + 30 * s);
     ctx.restore();
   }
 
