@@ -713,8 +713,13 @@ export function createSurfaceMode(game, opts) {
       ctx.restore();
       const label = `${SITE_STYLE[g.site.kind].label} ${g.d} m${g.more ? `  (+${g.more})` : ''}`;
       const half = ctx.measureText(label).width / 2 + 6 * s;
-      const lx = clamp(g.ex - Math.cos(g.a) * 34 * s, half, w - half);
+      let lx = clamp(g.ex - Math.cos(g.a) * 34 * s, half, w - half);
       let ly = g.ey - Math.sin(g.a) * 18 * s;
+      // A label level with its arrow on a side edge sits wholly inside it, never across the arrowhead.
+      if (Math.abs(ly - g.ey) < lineH) {
+        if (Math.cos(g.a) > 0.5) lx = Math.min(lx, g.ex - 14 * s - half);
+        else if (Math.cos(g.a) < -0.5) lx = Math.max(lx, g.ex + 14 * s + half);
+      }
       // Step a label toward the middle of the screen until it clears every label already drawn.
       const step = g.ey > h / 2 ? -lineH : lineH;
       const hits = () => placed.some((r) => Math.abs(r.x - lx) < r.half + half && Math.abs(r.y - ly) < lineH);
