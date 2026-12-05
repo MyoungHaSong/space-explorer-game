@@ -274,7 +274,7 @@ export function drawPlanet(ctx, planet, x, y, r, lightAngle, opts = {}) {
   if (planet.rings) drawRingHalf(ctx, planet, x, y, r, true);
 }
 
-/** A star: corona glow, slow rays and a white-hot core. */
+/** A star: corona glow, wispy streamers, limb prominences and a white-hot core. */
 export function drawStar(ctx, x, y, r, color, t, flare = 0) {
   const glow = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * (5 + flare * 3));
   glow.addColorStop(0, rgba(color, 0.9));
@@ -287,22 +287,60 @@ export function drawStar(ctx, x, y, r, color, t, flare = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.globalCompositeOperation = 'lighter';
-  // Coronal streamers: many thin, uneven spokes that breathe, longer while a flare builds.
-  for (let i = 0; i < 20; i++) {
-    const turn = (i / 20) * Math.PI * 2 + t * 0.04 * (i % 2 ? 1 : -1) + Math.sin(i * 12.9) * 0.12;
-    const reach = r * (1.7 + 0.9 * Math.abs(Math.sin(i * 7.3)) + 0.5 * Math.sin(t * 0.6 + i * 1.9) + flare * 1.5);
-    const half = r * (0.06 + 0.06 * Math.abs(Math.cos(i * 3.1)));
+  // Coronal streamers: many fine wisps of uneven length that lean and sway like hair in a
+  // current, gathered into a few brighter bundles; longer while a flare builds.
+  const wisps = 44;
+  for (let i = 0; i < wisps; i++) {
+    const bundle = 0.5 + 0.5 * Math.sin(i * 0.57 + 1.3) * Math.sin(i * 0.23);
+    const turn = (i / wisps) * Math.PI * 2 + Math.sin(i * 12.9) * 0.07 + t * 0.02;
+    const reach = r * (1.35 + 1.5 * bundle * Math.abs(Math.sin(i * 7.3)) + 0.25 * Math.sin(t * 0.6 + i * 1.9) + flare * 1.5);
+    const half = r * (0.025 + 0.03 * Math.abs(Math.cos(i * 3.1)));
+    const lean = r * 0.35 * Math.sin(i * 4.7 + t * 0.3);
     ctx.rotate(turn);
-    const spoke = ctx.createLinearGradient(r * 0.6, 0, reach, 0);
-    spoke.addColorStop(0, rgba(color, 0.2));
+    const spoke = ctx.createLinearGradient(r * 0.8, 0, reach, 0);
+    spoke.addColorStop(0, rgba(color, 0.1 + 0.14 * bundle));
     spoke.addColorStop(1, rgba(color, 0));
     ctx.fillStyle = spoke;
     ctx.beginPath();
-    ctx.moveTo(r * 0.6, -half);
-    ctx.quadraticCurveTo(reach * 0.7, -half * 0.4, reach, 0);
-    ctx.quadraticCurveTo(reach * 0.7, half * 0.4, r * 0.6, half);
+    ctx.moveTo(r * 0.8, -half);
+    ctx.quadraticCurveTo(reach * 0.65, lean - half * 0.5, reach, lean * 1.6);
+    ctx.quadraticCurveTo(reach * 0.65, lean + half * 0.5, r * 0.8, half);
     ctx.fill();
     ctx.rotate(-turn);
+  }
+  // Prominences: three loops of glowing plasma standing on the limb, each a pair of arched
+  // strands that pulse slowly; drawn only once the star is big enough for them to read.
+  if (r >= 18) {
+    const hot = mixColor(color, [255, 226, 190], 0.25);
+    for (let k = 0; k < 3; k++) {
+      const at = k * 2.17 + 0.6;
+      const span = 0.16 + 0.05 * Math.sin(k * 5.1);
+      const rise = r * (0.2 + 0.08 * Math.sin(t * 0.5 + k * 2.3)) * (1 + flare * 0.6);
+      for (const [wide, alpha] of [[4, 0.1], [1.4, 0.3]]) {
+        ctx.strokeStyle = rgba(hot, alpha);
+        ctx.lineWidth = Math.max(1, r * 0.022 * wide);
+        ctx.lineCap = 'round';
+        for (const shift of [-0.02, 0.02]) {
+          const a0 = at - span + shift, a1 = at + span + shift;
+          const mid = at + shift * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a0) * r * 0.98, Math.sin(a0) * r * 0.98);
+          ctx.bezierCurveTo(
+            Math.cos(a0 + 0.03) * (r + rise * 1.33), Math.sin(a0 + 0.03) * (r + rise * 1.33),
+            Math.cos(a1 - 0.03) * (r + rise * 1.33), Math.sin(a1 - 0.03) * (r + rise * 1.33),
+            Math.cos(a1) * r * 0.98, Math.sin(a1) * r * 0.98,
+          );
+          ctx.stroke();
+          if (wide < 2) {
+            // A brighter knot near the loop top.
+            ctx.fillStyle = rgba([255, 244, 225], 0.14);
+            ctx.beginPath();
+            ctx.arc(Math.cos(mid) * (r + rise * 1.02), Math.sin(mid) * (r + rise * 1.02), r * 0.03, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
   }
   ctx.restore();
   const disc = paintPhotosphere(color, r);
