@@ -459,6 +459,8 @@ export function createFlightMode(game, opts = {}) {
     if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     const list = bodies();
     const [cx, cy] = mode.toScreen(0, 0);
+    const prompts = promptList();
+    const hudBoxes = hudPanelBoxes(w, h, s, prompts);
 
     // Orbits and the gravity well (the jump limit).
     ctx.lineWidth = 1;
@@ -540,7 +542,7 @@ export function createFlightMode(game, opts = {}) {
       else if (b.kind === 'comet') drawComet(ctx, sx, sy, Math.atan2(b.y, b.x), cometTailLength(b.body, Math.hypot(b.x, b.y)) * z, Math.max(6, 11 * z), t, b.body.scanned);
       else drawDerelict(ctx, sx, sy, Math.max(0.8, z * 1.3), t, b.body.scanned);
       // A body whose centre is off screen is named by its edge marker instead (same bounds as drawOffscreenMarkers).
-      if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) drawBodyLabel(ctx, b, sx, sy, rr, s);
+      if (sx > -10 && sy > -10 && sx < w + 10 && sy < h + 10) drawBodyLabel(ctx, b, sx, sy, rr, s, hudBoxes);
     }
 
     drawDriftPath(ctx, mode.trajectory, s);
@@ -558,7 +560,7 @@ export function createFlightMode(game, opts = {}) {
     drawMinimap(ctx, list, w - 214 * s, h - 214 * s, 200 * s, s);
     drawLocationTitle(ctx, star.name, `${cls.label} · day ${Math.floor(survey.day)} · speed ${Math.round(Math.hypot(ship.vx, ship.vy))}`, w, s);
     drawObjective(ctx, nextObjective(survey), 14 * s, 200 * s, 292 * s, s, t);
-    drawPrompts(ctx, promptList(), s, h);
+    drawPrompts(ctx, prompts, s, h);
     drawToast(ctx, mode.toast, w, h, s);
   };
 
@@ -614,7 +616,22 @@ export function createFlightMode(game, opts = {}) {
     ctx.restore();
   }
 
-  function drawBodyLabel(ctx, b, sx, sy, rr, s) {
+  /**
+   * Screen boxes of the HUD panels drawn over the field (stores + NEXT, log, system map, key list):
+   * a world label that would sit under one is left out rather than showing through the glass.
+   */
+  function hudPanelBoxes(w, h, s, prompts) {
+    const logH = 40 * s + 24 * s * 7;
+    const keysH = prompts.length * 24 * s + 12 * s;
+    return [
+      [14 * s, 14 * s, 292 * s, 252 * s],
+      [w - 444 * s, 14 * s, 430 * s, logH],
+      [w - 214 * s, h - 214 * s, 200 * s, 200 * s],
+      [8 * s, h - 26 * s - prompts.length * 24 * s, 340 * s, keysH],
+    ];
+  }
+
+  function drawBodyLabel(ctx, b, sx, sy, rr, s, hudBoxes) {
     let name, sub, color;
     if (b.kind === 'planet') {
       const p = b.body;
@@ -639,9 +656,14 @@ export function createFlightMode(game, opts = {}) {
     // Below the scan ring (radius + 14) when this world is the scan target.
     const targeted = mode.scan.target && mode.scan.target.body === b.body;
     const ly = Math.min(game.h - 22 * s, sy + rr + (targeted ? 34 : 20) * s);
-    shadowText(ctx, name, lx, ly, color);
-    setFont(ctx, 11 * s, 600);
-    shadowText(ctx, sub, lx, ly + 15 * s, UI.textDim);
+    // Text spans half - 8 either side of lx (half carries an 8 px margin for the edge clamp).
+    const ink = half - 8 * s;
+    const covered = hudBoxes.some(([bx, by, bw, bh]) => lx + ink > bx && lx - ink < bx + bw && ly + 18 * s > by && ly - 12 * s < by + bh);
+    if (!covered) {
+      shadowText(ctx, name, lx, ly, color);
+      setFont(ctx, 11 * s, 600);
+      shadowText(ctx, sub, lx, ly + 15 * s, UI.textDim);
+    }
     if (mode.lock && mode.lock.body === b.body) {
       ctx.strokeStyle = UI.amber;
       ctx.lineWidth = 1.5;
