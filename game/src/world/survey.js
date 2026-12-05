@@ -110,6 +110,11 @@ export function nextObjective(survey, landedOn = null) {
     const how = hops === 1 ? 'in drive range: jump there from the chart' : hops ? `${hops} jumps: press F on the chart to follow the plotted course` : 'no chain of stars reaches it yet: sense more of the Reach';
     return { text: `Echo Core at ${cs.name}, ${Math.round(far)} ly away (${how})`, urgent: false };
   }
+  // Unread ruins close by are the quickest way to the next core.
+  const unread = (p) => p.scanned && p.landable && p.features.includes('ruins') && !p.sitesTaken.some((id) => id.startsWith('ruins'));
+  if (landedOn && unread(landedOn)) return { text: 'Read the Choir ruins here: they point to the next core', urgent: false };
+  const ruins = here.planets.find(unread);
+  if (ruins && !landedOn) return { text: `Choir ruins on ${ruins.name}: land and read them to locate a core`, urgent: false };
   return { text: 'Find Choir ruins or buy a rumour to locate a core', urgent: false };
 }
 
