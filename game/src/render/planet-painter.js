@@ -430,7 +430,7 @@ function strokeStoneFaces(ctx, r, color) {
   ctx.lineWidth = Math.max(1, r * 0.012);
   ctx.strokeStyle = rgba(mixColor(color, [255, 255, 255], 0.4), 0.85);
   ctx.stroke(face);
-  ctx.strokeStyle = rgba(color, 0.55);
+  ctx.strokeStyle = rgba(color, 0.6);
   ctx.stroke(notch);
 }
 
