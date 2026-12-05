@@ -441,7 +441,16 @@ export function drawGate(ctx, x, y, r, t, awake) {
         ctx.shadowColor = rgba(color, 0.9);
         ctx.shadowBlur = r * 0.15;
       }
-      ctx.fillStyle = lit ? rgba(mixColor(color, [255, 255, 255], 0.25), 0.95) : 'rgba(90,96,130,0.8)';
+      // Carved stone: a dark slate foot on the outside, its inner tip burning with the Gate's light.
+      if (awake && r > 20) {
+        const body = ctx.createLinearGradient(r * 0.13, 0, -r * 0.11, 0);
+        body.addColorStop(0, rgba(mixColor(color, [36, 56, 80], 0.7), 0.96));
+        body.addColorStop(0.5, rgba(mixColor(color, [255, 255, 255], 0.1), 0.96));
+        body.addColorStop(1, rgba(mixColor(color, [255, 255, 255], 0.7), 1));
+        ctx.fillStyle = body;
+      } else {
+        ctx.fillStyle = lit ? rgba(mixColor(color, [255, 255, 255], 0.25), 0.95) : 'rgba(90,96,130,0.8)';
+      }
       ctx.beginPath();
       ctx.moveTo(r * 0.13, -r * 0.06);
       ctx.lineTo(r * 0.13, r * 0.06);
@@ -449,6 +458,21 @@ export function drawGate(ctx, x, y, r, t, awake) {
       ctx.lineTo(-r * 0.11, -r * 0.025);
       ctx.closePath();
       ctx.fill();
+      if (awake && r > 20) {
+        // A lit edge along the stone's leading face and a carved notch across its foot.
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = rgba(mixColor(color, [255, 255, 255], 0.4), 0.85);
+        ctx.lineWidth = Math.max(1, r * 0.012);
+        ctx.beginPath();
+        ctx.moveTo(r * 0.13, -r * 0.06);
+        ctx.lineTo(-r * 0.11, -r * 0.025);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(color, 0.55);
+        ctx.beginPath();
+        ctx.moveTo(r * 0.06, -r * 0.045);
+        ctx.lineTo(r * 0.06, r * 0.045);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
