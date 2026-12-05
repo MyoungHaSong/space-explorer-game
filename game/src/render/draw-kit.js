@@ -75,10 +75,16 @@ export function gauge(ctx, x, y, w, label, value, max, color, s = 1, warn = 0.25
   ctx.textAlign = 'left';
   ctx.fillStyle = low ? UI.danger : UI.textDim;
   ctx.fillText(label, x, y);
-  setFont(ctx, 15 * s, 700, true);
+  // The reading large, its capacity small and dim beside it, so the number reads at a glance.
+  setFont(ctx, 12 * s, 700, true);
   ctx.textAlign = 'right';
+  ctx.fillStyle = low ? UI.danger : UI.textDim;
+  const capacity = `/${Math.round(max)}`;
+  ctx.fillText(capacity, x + w, y);
+  const capacityW = ctx.measureText(capacity).width;
+  setFont(ctx, 19 * s, 700, true);
   ctx.fillStyle = low ? UI.danger : UI.text;
-  ctx.fillText(`${Math.floor(value)}/${Math.round(max)}`, x + w, y);
+  ctx.fillText(`${Math.floor(value)}`, x + w - capacityW - 2 * s, y + 1 * s);
   const by = y + 6 * s;
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
   ctx.fillRect(x, by, w, h);
