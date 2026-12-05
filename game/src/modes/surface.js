@@ -214,6 +214,50 @@ function traceStone(ctx, outline, dx, dy) {
   ctx.closePath();
 }
 
+/**
+ * Wheel ruts behind the rover: two pressed bands at the wheel gauge (half-gauge `side`, band
+ * `width`) with a faint pale lip of thrown-up soil. The track is cut into runs of drivable ground
+ * (lava and water keep no ruts); each run is stroked as one path so the bands stay smooth, and
+ * runs further back in the track are fainter, so the newest ruts lead into the rover's wheels.
+ */
+function drawRuts(ctx, terrain, tracks, side, width) {
+  const n = tracks.length;
+  if (n < 2) return;
+  const runs = [];
+  let run = [];
+  for (let i = 0; i < n; i++) {
+    const [x, y] = tracks[i];
+    const prev = tracks[i - 1];
+    const broken = terrainAt(terrain, x, y).hazard !== SAFE || (prev && dist(prev[0], prev[1], x, y) > 60);
+    if (broken || run.length >= 24) {
+      if (run.length > 1) runs.push({ points: run, end: i });
+      run = broken ? [] : [run[run.length - 1]];
+    }
+    if (!broken) run.push(tracks[i]);
+  }
+  if (run.length > 1) runs.push({ points: run, end: n });
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  for (const { points, end } of runs) {
+    const fade = 0.3 + 0.7 * clamp((end + 160 - n) / 160, 0, 1);
+    for (const s of [-side, side]) {
+      ctx.beginPath();
+      points.forEach(([x, y, a], k) => {
+        const px = x - Math.sin(a) * s, py = y + Math.cos(a) * s;
+        if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      });
+      ctx.strokeStyle = `rgba(255,236,206,${0.1 * fade})`;
+      ctx.lineWidth = width + 4;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(14,9,7,${0.48 * fade})`;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function terrainAt(terrain, x, y) {
   const gx = clamp(Math.floor(x / RES), 0, terrain.gw - 1), gy = clamp(Math.floor(y / RES), 0, terrain.gh - 1);
   const i = gy * terrain.gw + gx;
@@ -301,6 +345,8 @@ export function createSurfaceMode(game, opts) {
   }
   revealFog(lander.x, lander.y, 380);
   mode.revealFog = revealFog;
+  /** True where the ground is lava, acid or water rather than drivable land. */
+  mode.isHazard = (x, y) => terrainAt(terrain, x, y).hazard !== SAFE;
 
   const stormy = planet.features.includes('storms');
 
@@ -459,16 +505,9 @@ export function createSurfaceMode(game, opts) {
       ctx.restore();
     }
 
-    ctx.strokeStyle = 'rgba(20,14,10,0.28)';
-    ctx.lineWidth = 3;
-    for (const side of [-6, 6]) {
-      ctx.beginPath();
-      mode.tracks.forEach(([x, y, a], i) => {
-        const [sx, sy] = atGround(x - Math.sin(a) * side, y + Math.cos(a) * side);
-        if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
-      });
-      ctx.stroke();
-    }
+    // Drawn at 2.2x: big enough to read, small enough to leave the site beside it in view.
+    const roverScale = 2.2;
+    drawRuts(ctx, terrain, mode.tracks, 8.5 * roverScale, 4.8 * roverScale);
 
     for (const site of sites) {
       const [sx, sy] = atGround(site.x, site.y);
@@ -479,8 +518,6 @@ export function createSurfaceMode(game, opts) {
     drawLander(ctx, lsx, lsy, 1.6, t);
 
     const [rsx, rsy] = atGround(mode.rover.x, mode.rover.y);
-    // Drawn at 2.2x: big enough to read, small enough to leave the site beside it in view.
-    const roverScale = 2.2;
     drawRover(ctx, rsx, rsy, mode.rover.angle, roverScale, t, Math.abs(mode.rover.speed) > 10);
     drawParticles(ctx, mode.particles, atGround, 1);
 

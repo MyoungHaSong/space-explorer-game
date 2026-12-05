@@ -235,21 +235,51 @@ export function stageScreenshot(game, shot, seed) {
     game.setMode('surface', { planet, o2: stats(survey).o2Max * 0.58 });
     const mode = game.mode;
     const site = mode.sites.find((s) => s.kind === 'core') ?? mode.sites[0];
-    // Drive the rover's path from the lander to the site so the fog shows where it went.
-    const steps = 40;
-    const a = Math.atan2(site.y - mode.lander.y, site.x - mode.lander.x);
-    for (let i = 0; i <= steps; i++) {
-      const x = mode.lander.x + (site.x - mode.lander.x) * (i / steps) + Math.sin(i / 5) * 40;
-      const y = mode.lander.y + (site.y - mode.lander.y) * (i / steps) + Math.cos(i / 6) * 30;
-      mode.revealFog(x, y, 230);
-      mode.tracks.push([x, y, a]);
-    }
     // The rover waits inside survey reach, below and left of the core with its nose on it:
     // core, label and headlight all read, and the light stays clear of the title.
     const park = [-50, 34];
-    mode.rover.x = site.x + park[0];
-    mode.rover.y = site.y + park[1];
-    mode.rover.angle = Math.atan2(-park[1], -park[0]);
+    const end = { x: site.x + park[0], y: site.y + park[1] };
+    const heading = Math.atan2(-park[1], -park[0]);
+    // Drive the rover's path from the lander to where it parked, so the fog and the wheel ruts show
+    // where it went: a curve that leaves the lander and arrives along the rover's heading, picked
+    // among a few bends for the least lava crossed and the gentlest turning.
+    const curve = (bend, reach, f) => {
+      const p1 = { x: mode.lander.x + Math.cos(bend) * reach, y: mode.lander.y + Math.sin(bend) * reach };
+      const p2 = { x: end.x - Math.cos(heading) * reach, y: end.y - Math.sin(heading) * reach };
+      const g = 1 - f;
+      return {
+        x: g * g * g * mode.lander.x + 3 * g * g * f * p1.x + 3 * g * f * f * p2.x + f * f * f * end.x,
+        y: g * g * g * mode.lander.y + 3 * g * g * f * p1.y + 3 * g * f * f * p2.y + f * f * f * end.y,
+      };
+    };
+    const steps = 80;
+    let best = null;
+    for (let k = 0; k < 16; k++) {
+      for (const reach of [300, 450, 600]) {
+        const bend = (k / 16) * Math.PI * 2;
+        let wet = 0, turn = 0, last = null, prev = curve(bend, reach, 0);
+        for (let i = 1; i <= steps; i++) {
+          const p = curve(bend, reach, i / steps);
+          if (mode.isHazard(p.x, p.y)) wet++;
+          const a = Math.atan2(p.y - prev.y, p.x - prev.x);
+          if (last !== null) turn += Math.abs(Math.atan2(Math.sin(a - last), Math.cos(a - last)));
+          last = a;
+          prev = p;
+        }
+        const cost = wet + turn * 6;
+        if (!best || cost < best.cost) best = { cost, bend, reach };
+      }
+    }
+    let prev = curve(best.bend, best.reach, 0);
+    for (let i = 1; i <= steps; i++) {
+      const p = curve(best.bend, best.reach, i / steps);
+      mode.revealFog(p.x, p.y, 230);
+      mode.tracks.push([p.x, p.y, Math.atan2(p.y - prev.y, p.x - prev.x)]);
+      prev = p;
+    }
+    mode.rover.x = end.x;
+    mode.rover.y = end.y;
+    mode.rover.angle = heading;
     // The camera starts on the rover, as it follows it in play.
     mode.camera.x = mode.rover.x;
     mode.camera.y = mode.rover.y;
