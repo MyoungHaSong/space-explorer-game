@@ -476,7 +476,7 @@ export function drawGate(ctx, x, y, r, t, awake) {
       ctx.restore();
     }
   }
-  // The eye: dark and still while asleep; awake, a slow vortex of light.
+  // The eye: dark and still while the Gate sleeps; awake, a slow vortex of light.
   const eye = ctx.createRadialGradient(x, y, 0, x, y, r * 0.6);
   eye.addColorStop(0, awake ? 'rgba(240,255,250,0.95)' : 'rgba(40,44,70,0.95)');
   eye.addColorStop(0.7, awake ? rgba(color, 0.55) : 'rgba(20,24,40,0.95)');
@@ -486,6 +486,7 @@ export function drawGate(ctx, x, y, r, t, awake) {
   ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
   ctx.fill();
   if (awake && r > 20) {
+    // Four arms of light wound into the eye, turning with time.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = rgba(color, 0.45);
