@@ -410,9 +410,34 @@ function paintPhotosphere(color, radiusPx) {
   return canvas;
 }
 
+/** Fill of an awake Gate stone (local frame, foot at +x): a slate foot shading to a burning inner tip. */
+function carvedStoneFill(ctx, r, color) {
+  const fill = ctx.createLinearGradient(r * 0.13, 0, -r * 0.11, 0);
+  fill.addColorStop(0, rgba(mixColor(color, [36, 56, 80], 0.7), 0.96));
+  fill.addColorStop(0.5, rgba(mixColor(color, [255, 255, 255], 0.1), 0.96));
+  fill.addColorStop(1, rgba(mixColor(color, [255, 255, 255], 0.7), 1));
+  return fill;
+}
+
+/** A lit edge along an awake stone's leading face and a carved notch across its foot. */
+function strokeStoneFaces(ctx, r, color) {
+  const face = new Path2D(), notch = new Path2D();
+  face.moveTo(r * 0.13, -r * 0.06);
+  face.lineTo(-r * 0.11, -r * 0.025);
+  notch.moveTo(r * 0.06, -r * 0.045);
+  notch.lineTo(r * 0.06, r * 0.045);
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = Math.max(1, r * 0.012);
+  ctx.strokeStyle = rgba(mixColor(color, [255, 255, 255], 0.4), 0.85);
+  ctx.stroke(face);
+  ctx.strokeStyle = rgba(color, 0.55);
+  ctx.stroke(notch);
+}
+
 /** The Choir Gate: three counter-rotating rings of lit stones around a still eye. */
 export function drawGate(ctx, x, y, r, t, awake) {
   const color = awake ? [140, 255, 228] : [150, 160, 200];
+  const carved = awake && r > 20;
   const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
   glow.addColorStop(0, rgba(color, awake ? 0.5 : 0.2));
   glow.addColorStop(1, rgba(color, 0));
@@ -441,16 +466,7 @@ export function drawGate(ctx, x, y, r, t, awake) {
         ctx.shadowColor = rgba(color, 0.9);
         ctx.shadowBlur = r * 0.15;
       }
-      // Carved stone: a dark slate foot on the outside, its inner tip burning with the Gate's light.
-      if (awake && r > 20) {
-        const body = ctx.createLinearGradient(r * 0.13, 0, -r * 0.11, 0);
-        body.addColorStop(0, rgba(mixColor(color, [36, 56, 80], 0.7), 0.96));
-        body.addColorStop(0.5, rgba(mixColor(color, [255, 255, 255], 0.1), 0.96));
-        body.addColorStop(1, rgba(mixColor(color, [255, 255, 255], 0.7), 1));
-        ctx.fillStyle = body;
-      } else {
-        ctx.fillStyle = lit ? rgba(mixColor(color, [255, 255, 255], 0.25), 0.95) : 'rgba(90,96,130,0.8)';
-      }
+      ctx.fillStyle = carved ? carvedStoneFill(ctx, r, color) : lit ? rgba(mixColor(color, [255, 255, 255], 0.25), 0.95) : 'rgba(90,96,130,0.8)';
       ctx.beginPath();
       ctx.moveTo(r * 0.13, -r * 0.06);
       ctx.lineTo(r * 0.13, r * 0.06);
@@ -458,21 +474,7 @@ export function drawGate(ctx, x, y, r, t, awake) {
       ctx.lineTo(-r * 0.11, -r * 0.025);
       ctx.closePath();
       ctx.fill();
-      if (awake && r > 20) {
-        // A lit edge along the stone's leading face and a carved notch across its foot.
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = rgba(mixColor(color, [255, 255, 255], 0.4), 0.85);
-        ctx.lineWidth = Math.max(1, r * 0.012);
-        ctx.beginPath();
-        ctx.moveTo(r * 0.13, -r * 0.06);
-        ctx.lineTo(-r * 0.11, -r * 0.025);
-        ctx.stroke();
-        ctx.strokeStyle = rgba(color, 0.55);
-        ctx.beginPath();
-        ctx.moveTo(r * 0.06, -r * 0.045);
-        ctx.lineTo(r * 0.06, r * 0.045);
-        ctx.stroke();
-      }
+      if (carved) strokeStoneFaces(ctx, r, color);
       ctx.restore();
     }
   }
